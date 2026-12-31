@@ -10,6 +10,8 @@ import type { FormEvent } from 'react'
 
 import Link from 'next/link'
 
+import PdfDownloadButton from '@/components/PdfDownloadButton'
+
 import { supabase } from '@/lib/supabase/client'
 
 import {
@@ -50,8 +52,7 @@ type VerifiedOrder = {
   materials?: Material[]
 }
 
-type CreatedOrder =
-  VerifiedOrder &
+type CreatedOrder = VerifiedOrder &
   Receipt & {
     name: string
     email: string
@@ -153,9 +154,7 @@ export default function CoursesCartPage() {
 
   const [message, setMessage] = useState('')
 
-  // ==============================
   // LOAD CART
-  // ==============================
 
   useEffect(() => {
     if (!ready) return
@@ -192,9 +191,7 @@ export default function CoursesCartPage() {
           setCourses(
             ids
               .map(id =>
-                rows.find(
-                  course => course.id === id
-                )
+                rows.find(course => course.id === id)
               )
               .filter(
                 (course): course is Course =>
@@ -219,9 +216,7 @@ export default function CoursesCartPage() {
     }
   }, [ids, ready])
 
-  // ==============================
   // VERIFY ORDER
-  // ==============================
 
   const verify = useCallback(
     async (current: Receipt) => {
@@ -267,9 +262,7 @@ export default function CoursesCartPage() {
     []
   )
 
-  // ==============================
   // RESTORE PRIVATE GUEST ORDER
-  // ==============================
 
   useEffect(() => {
     try {
@@ -279,9 +272,7 @@ export default function CoursesCartPage() {
         window.location.hash.slice(1)
       )
 
-      const reference =
-        fragment.get('reference')
-
+      const reference = fragment.get('reference')
       const token = fragment.get('token')
 
       if (reference && token) {
@@ -325,8 +316,7 @@ export default function CoursesCartPage() {
   const total =
     courses.reduce(
       (sum, course) =>
-        sum +
-        Math.round(Number(course.price) * 100),
+        sum + Math.round(Number(course.price) * 100),
       0
     ) / 100
 
@@ -340,9 +330,7 @@ export default function CoursesCartPage() {
         Number(course.price) >= 0
     )
 
-  // ==============================
   // FLUTTERWAVE CHECKOUT
-  // ==============================
 
   async function checkout(
     event: FormEvent<HTMLFormElement>
@@ -515,6 +503,7 @@ export default function CoursesCartPage() {
 
           {order?.status === 'paid' ? (
             <>
+
               <div className="flex items-start gap-3">
 
                 <i
@@ -541,74 +530,70 @@ export default function CoursesCartPage() {
 
               <div className="divide-y divide-black/10">
 
-                {(order.materials ?? []).map(
-                  material => (
+                {(order.materials ?? []).map(material => (
 
-                    <div
-                      key={material.id}
-                      className="py-5 space-y-3"
-                    >
+                  <div
+                    key={material.id}
+                    className="py-5 space-y-3"
+                  >
 
-                      <h3 className="font-semibold">
-                        {material.title}
-                      </h3>
+                    <h3 className="font-semibold">
+                      {material.title}
+                    </h3>
 
-                      <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2">
 
-                        {material.videoUrl && (
-                          <a
-                            href={material.videoUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-primary !py-2.5 !px-4 text-sm"
-                          >
-                            <i className="fas fa-play" />
+                      {material.videoUrl && (
+                        <a
+                          href={material.videoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-primary !py-2.5 !px-4 text-sm"
+                        >
+                          <i className="fas fa-play" />
 
-                            Access lessons
-                          </a>
-                        )}
+                          Access lessons
+                        </a>
+                      )}
 
-                        {material.pdfUrl && (
-                          <a
-                            href={material.pdfUrl}
-                            download
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-secondary !py-2.5 !px-4 text-sm"
-                          >
-                            <i className="fas fa-download" />
-
-                            Get materials
-                          </a>
-                        )}
-
-                      </div>
-
-                      {!material.videoUrl &&
-                        !material.pdfUrl && (
-                          <p className="text-sm text-muted">
-                            Materials unavailable.
-                            Contact support using
-                            your order reference.
-                          </p>
-                        )}
+                      {material.pdfUrl && (
+                        <PdfDownloadButton
+                          url={material.pdfUrl}
+                          title={material.title}
+                          label="Get materials"
+                          className="btn-secondary !py-2.5 !px-4 text-sm"
+                        />
+                      )}
 
                     </div>
-                  )
-                )}
+
+                    {!material.videoUrl &&
+                      !material.pdfUrl && (
+                        <p className="text-sm text-muted">
+                          Materials unavailable. Contact support
+                          using your order reference.
+                        </p>
+                      )}
+
+                  </div>
+
+                ))}
 
                 {!order.materials && (
                   <p className="text-sm text-muted py-5">
-                    Check your order status below
-                    to retrieve course materials.
+                    Check your order status below to
+                    retrieve course materials.
                   </p>
                 )}
 
               </div>
+
             </>
+
           ) : (
 
             <div>
+
               <h2 className="serif text-2xl sm:text-3xl">
                 Payment confirmation
               </h2>
@@ -618,6 +603,7 @@ export default function CoursesCartPage() {
                 status. Do not make another payment
                 while confirmation is pending.
               </p>
+
             </div>
 
           )}
@@ -714,6 +700,7 @@ export default function CoursesCartPage() {
           </p>
 
         </div>
+
       ) : !ready || loading ? (
 
         <p
@@ -800,9 +787,7 @@ export default function CoursesCartPage() {
                     type="button"
                     onClick={() => {
                       try {
-                        removeCourseFromCart(
-                          course.id
-                        )
+                        removeCourseFromCart(course.id)
                       } catch {
                         setMessage(
                           'Unable to update cart.'
@@ -823,14 +808,12 @@ export default function CoursesCartPage() {
                 </span>
 
               </div>
+
             ))}
 
             {ids
               .filter(
-                id =>
-                  !courses.some(
-                    course => course.id === id
-                  )
+                id => !courses.some(course => course.id === id)
               )
               .map(id => (
 
@@ -839,7 +822,9 @@ export default function CoursesCartPage() {
                   className="py-4 flex items-center justify-between gap-3 text-sm text-muted"
                 >
 
-                  <p>Course no longer available.</p>
+                  <p>
+                    Course no longer available.
+                  </p>
 
                   <button
                     type="button"
@@ -858,6 +843,7 @@ export default function CoursesCartPage() {
                   </button>
 
                 </div>
+
               ))}
 
           </section>
@@ -886,9 +872,7 @@ export default function CoursesCartPage() {
               maxLength={120}
               autoComplete="name"
               value={name}
-              onChange={e =>
-                setName(e.target.value)
-              }
+              onChange={e => setName(e.target.value)}
               className="w-full rounded-lg border border-black/10 bg-white px-4 py-3 mb-4 focus:outline-none focus:border-primary text-sm"
             />
 
@@ -906,9 +890,7 @@ export default function CoursesCartPage() {
               autoComplete="email"
               maxLength={254}
               value={email}
-              onChange={e =>
-                setEmail(e.target.value)
-              }
+              onChange={e => setEmail(e.target.value)}
               className="w-full rounded-lg border border-black/10 bg-white px-4 py-3 mb-5 focus:outline-none focus:border-primary text-sm"
             />
 
@@ -940,7 +922,10 @@ export default function CoursesCartPage() {
             </button>
 
             {message && (
-              <p className="text-sm text-muted mt-3" role="status">
+              <p
+                className="text-sm text-muted mt-3"
+                role="status"
+              >
                 {message}
               </p>
             )}

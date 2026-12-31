@@ -7,7 +7,11 @@ import {
 } from 'react'
 
 import type { FormEvent } from 'react'
+
 import Link from 'next/link'
+
+import PdfDownloadButton from '@/components/PdfDownloadButton'
+import BookCover from '@/components/BookCover'
 
 import { supabase } from '@/lib/supabase/client'
 
@@ -21,8 +25,6 @@ import {
 } from '@/lib/book-cart'
 
 import type { Book } from '@/lib/book-cart'
-
-import BookCover from '@/components/BookCover'
 
 type Receipt = {
   reference: string
@@ -50,8 +52,7 @@ type VerifiedOrder = {
   downloads?: Download[]
 }
 
-type CreatedOrder =
-  VerifiedOrder &
+type CreatedOrder = VerifiedOrder &
   Receipt & {
     name: string
     email: string
@@ -111,8 +112,8 @@ type Flutterwave = {
     payment_options: string
 
     customer: {
-      email: string
       name: string
+      email: string
     }
 
     customizations: {
@@ -149,9 +150,7 @@ export default function BooksCartPage() {
 
   const [message, setMessage] = useState('')
 
-  // ==============================
   // LOAD CART BOOKS
-  // ==============================
 
   useEffect(() => {
     if (!ready) return
@@ -212,9 +211,7 @@ export default function BooksCartPage() {
     }
   }, [ids, ready])
 
-  // ==============================
   // VERIFY ORDER
-  // ==============================
 
   const verify = useCallback(
     async (current: Receipt) => {
@@ -260,9 +257,7 @@ export default function BooksCartPage() {
     []
   )
 
-  // ==============================
   // RESTORE GUEST ORDER
-  // ==============================
 
   useEffect(() => {
     let current: Receipt | null = null
@@ -272,9 +267,7 @@ export default function BooksCartPage() {
         window.location.hash.slice(1)
       )
 
-      const reference =
-        fragment.get('reference')
-
+      const reference = fragment.get('reference')
       const token = fragment.get('token')
 
       if (reference && token) {
@@ -332,9 +325,7 @@ export default function BooksCartPage() {
         Number(book.price) >= 0
     )
 
-  // ==============================
   // GUEST CHECKOUT
-  // ==============================
 
   async function checkout(
     event: FormEvent<HTMLFormElement>
@@ -380,7 +371,7 @@ export default function BooksCartPage() {
       saveReceipt(current)
       setOrder(created)
 
-      // Free books do not need payment.
+      // Free books do not require payment.
 
       if (created.status === 'paid') {
         await verify(current)
@@ -494,6 +485,7 @@ export default function BooksCartPage() {
 
       <h1 className="serif text-4xl sm:text-6xl leading-tight mb-8">
         Your{' '}
+
         <span className="serif-italic gradient-text">
           {receipt ? 'Order.' : 'Cart.'}
         </span>
@@ -506,6 +498,7 @@ export default function BooksCartPage() {
 
           {order?.status === 'paid' ? (
             <>
+
               <div className="flex items-start gap-3">
 
                 <i
@@ -514,6 +507,7 @@ export default function BooksCartPage() {
                 />
 
                 <div>
+
                   <h2 className="serif text-2xl sm:text-3xl">
                     {order.total === 0
                       ? 'Your books are ready.'
@@ -521,71 +515,71 @@ export default function BooksCartPage() {
                   </h2>
 
                   <p className="text-sm text-muted mt-2">
-                    No account is required. Access
-                    your purchased files below.
+                    No account is required. Access your
+                    purchased files below.
                   </p>
+
                 </div>
 
               </div>
 
               <div className="divide-y divide-black/10">
 
-                {(order.downloads ?? []).map(
-                  item => (
-                    <div
-                      key={item.id}
-                      className="py-4 flex flex-wrap justify-between items-center gap-3"
-                    >
-                      <p className="font-medium">
-                        {item.title}
-                      </p>
+                {(order.downloads ?? []).map(item => (
 
-                      {item.url ? (
-                        <a
-                          href={item.url}
-                          download
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn-primary !py-2.5 !px-4 text-sm"
-                        >
-                          <i
-                            className="fas fa-download"
-                            aria-hidden="true"
-                          />
+                  <div
+                    key={item.id}
+                    className="py-4 flex flex-wrap justify-between items-center gap-3"
+                  >
 
-                          Get file
-                        </a>
-                      ) : (
-                        <span className="text-xs text-muted">
-                          File unavailable. Contact
-                          support with your reference.
-                        </span>
-                      )}
-                    </div>
-                  )
-                )}
+                    <p className="font-medium">
+                      {item.title}
+                    </p>
+
+                    {item.url ? (
+                      <PdfDownloadButton
+                        url={item.url}
+                        title={item.title}
+                        label="Get file"
+                        className="btn-primary !py-2.5 !px-4 text-sm"
+                      />
+                    ) : (
+                      <span className="text-xs text-muted">
+                        File unavailable. Contact support
+                        with your reference.
+                      </span>
+                    )}
+
+                  </div>
+
+                ))}
 
                 {!order.downloads && (
                   <p className="text-sm text-muted py-4">
-                    Retrieve your books using the
-                    check order button below.
+                    Retrieve your books using the check
+                    order button below.
                   </p>
                 )}
 
               </div>
+
             </>
           ) : (
+
             <div>
+
               <h2 className="serif text-2xl sm:text-3xl">
                 Check your payment
               </h2>
 
               <p className="text-sm text-muted mt-2">
-                If you have completed payment,
-                check its status below. Do not pay
-                again while confirmation is pending.
+                If you have completed payment, check
+                its status below. Do not pay again
+                while confirmation is pending.
               </p>
+
             </div>
+
           )}
 
           {order && (
@@ -658,16 +652,18 @@ export default function BooksCartPage() {
           </div>
 
           {order?.status !== 'paid' ? (
+
             <button
               type="button"
               onClick={returnToCart}
               disabled={checking}
               className="text-sm text-muted underline disabled:opacity-50"
             >
-              Return to cart (only if you have
-              not paid)
+              Return to cart (only if you have not paid)
             </button>
+
           ) : (
+
             <button
               type="button"
               onClick={returnToCart}
@@ -675,6 +671,7 @@ export default function BooksCartPage() {
             >
               Start a new order
             </button>
+
           )}
 
           <p className="text-xs text-muted">
@@ -691,14 +688,18 @@ export default function BooksCartPage() {
           </p>
 
         </div>
+
       ) : !ready || loading ? (
+
         <p
           className="text-muted text-center py-20"
           role="status"
         >
           Loading cart…
         </p>
+
       ) : catalogueError ? (
+
         <p
           className="text-muted text-center py-20"
           role="alert"
@@ -706,6 +707,7 @@ export default function BooksCartPage() {
           Unable to load your cart. Please refresh
           and try again.
         </p>
+
       ) : ids.length === 0 ? (
 
         /* EMPTY CART */
@@ -739,6 +741,7 @@ export default function BooksCartPage() {
           <section className="divide-y divide-black/10 premium-card p-4 sm:p-6 rounded-xl">
 
             {books.map(book => (
+
               <div
                 key={book.id}
                 className="flex items-start gap-3 py-4 first:pt-0 last:pb-0"
@@ -792,16 +795,15 @@ export default function BooksCartPage() {
                 </p>
 
               </div>
+
             ))}
 
             {ids
               .filter(
-                id =>
-                  !books.some(
-                    book => book.id === id
-                  )
+                id => !books.some(book => book.id === id)
               )
               .map(id => (
+
                 <div
                   key={id}
                   className="py-4 text-sm text-muted flex items-center justify-between gap-3"
@@ -828,6 +830,7 @@ export default function BooksCartPage() {
                   </button>
 
                 </div>
+
               ))}
 
           </section>
@@ -856,9 +859,7 @@ export default function BooksCartPage() {
               maxLength={120}
               autoComplete="name"
               value={name}
-              onChange={e =>
-                setName(e.target.value)
-              }
+              onChange={e => setName(e.target.value)}
               className="w-full rounded-lg border border-black/10 bg-white px-4 py-3 mb-4 focus:outline-none focus:border-primary text-sm"
             />
 
@@ -876,9 +877,7 @@ export default function BooksCartPage() {
               maxLength={254}
               autoComplete="email"
               value={email}
-              onChange={e =>
-                setEmail(e.target.value)
-              }
+              onChange={e => setEmail(e.target.value)}
               className="w-full rounded-lg border border-black/10 bg-white px-4 py-3 mb-5 focus:outline-none focus:border-primary text-sm"
             />
 
@@ -909,6 +908,7 @@ export default function BooksCartPage() {
                 className="fas fa-arrow-right"
                 aria-hidden="true"
               />
+
             </button>
 
             {message && (
@@ -921,17 +921,20 @@ export default function BooksCartPage() {
             )}
 
             <p className="text-xs text-muted mt-4">
+
               <i
                 className="fas fa-lock"
                 aria-hidden="true"
               />
 
               {' '}No login or registration required.
+
             </p>
 
           </form>
 
         </div>
+
       )}
 
     </main>
