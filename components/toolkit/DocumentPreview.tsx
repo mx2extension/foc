@@ -1,13 +1,14 @@
 import type { CampusDoc,DocSection } from '@/lib/campus-documents'
-import {templateFor,safeColour,darkInk,readableAccent,customPaper,priceFor,cvDesignFor,cvSideDesign,cvTint} from '@/lib/campus-templates'
+import {templateFor,safeColour,darkInk,readableAccent,customPaper,type DownloadTier,cvDesignFor,cvSideDesign,cvTint} from '@/lib/campus-templates'
 import {cvGroups,type CvGroup} from '@/lib/campus-cv-layout'
 const Mark=()=> <div aria-hidden="true" className="foc-watermarks"><img src="/toolkit/foc-watermark.png" alt="" draggable={false}/></div>
-export default function DocumentPreview({doc}:{doc:CampusDoc}){
+export default function DocumentPreview({doc,tier='clean'}:{doc:CampusDoc;tier?:DownloadTier}){
+ if(tier==='branded')doc={...doc,image:undefined,photo:undefined,watermark:undefined}
  const slug=doc.slug||'',t=templateFor(slug,doc.style),a=safeColour(doc.accent,t.accent)
  const bg=customPaper(slug)?safeColour(doc.background,t.background):'#FFFFFF'
  const style={'--doc-accent':readableAccent(a,bg),'--doc-brand':a,'--doc-paper':bg,'--doc-ink':darkInk(bg),'--doc-block-ink':darkInk(a),'--doc-font':'Campus'+t.font} as React.CSSProperties
- const marked=priceFor(slug)>0
- const mark=<>{doc.watermark&&<img src={doc.watermark} alt="" aria-hidden="true" className="foc-custom-watermark"/>}<Mark/></>
+ const marked=tier==='branded'||!!doc.watermark
+ const mark=<>{doc.watermark&&<img src={doc.watermark} alt="" aria-hidden="true" className="foc-custom-watermark"/>}{tier==='branded'&&<Mark/>}</>
  if(slug==='business-name'){
   const name=doc.title||'Your brand',words=name.trim().split(/\s+/),initials=words.slice(0,2).map(w=>w[0]).join('').toUpperCase(),cut=Math.ceil(words.length/2)
   return <div className={'foc-logo-preview foc-design-'+t.layout} style={style}>

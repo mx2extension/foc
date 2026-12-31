@@ -6,6 +6,7 @@ import {getTool} from '@/lib/campus-toolkit'
 import {buildDocument,emptyDraft,fieldValues} from '@/lib/campus-documents'
 import {downloadPrice,templateFor,safeColour,organisationLogoAllowed,photoAllowed,watermarkAllowed} from '@/lib/campus-templates'
 import {renderPdf,pdfFilename} from '@/lib/campus-pdf-render'
+import {rasterPreview} from '@/lib/campus-preview-render'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 const headers={'Cache-Control':'no-store'}
@@ -51,16 +52,25 @@ export async function POST(request:Request){
    const claims=Buffer.from(JSON.stringify({reference,slug:tool.slug,tier,price,hash:body.hash,email:body.email.toLowerCase(),expires})).toString('base64url')
    return NextResponse.json({reference,amount:price,token:claims+'.'+sign(claims,secret)},{headers})
   }
-  if(body.action!=='download')return fail('Choose a download option and complete payment first.',402)
-  if(!secret)return fail('Checkout is not configured.',503)
-  if(typeof body.payload!=='string'||body.payload.length>700000||typeof body.token!=='string'||body.token.length>2000)return fail('Invalid download request.')
-  const [claims,sig,extra]=body.token.split('.')
-  if(extra||!claims||!sig||!/^[a-f0-9]{64}$/.test(sig)||!eq(sig,sign(claims,secret)))return fail('Invalid checkout authorization.',403)
-  const c=JSON.parse(Buffer.from(claims,'base64url').toString('utf8'))
-  if(Date.now()>c.expires||hex(body.payload)!==c.hash)return fail('Checkout expired or the document changed. Restore the paid version or contact support.',403)
-  if(c.tier!=='branded'&&c.tier!=='clean')return fail('Invalid download tier.',403)
+  const preview=body.action==='preview'
+  if(!preview&&body.action!=='download')return fail('Choose a download option and complete payment first.',402)
+  if(typeof body.payload!=='string'||body.payload.length>700000)return fail('Invalid document request.')
+  let c:{tier:'branded'|'clean';slug:string;price:number;reference:string;email:string;hash:string;expires:number}
+  if(preview){
+   if(body.tier!=='branded'&&body.tier!=='clean')return fail('Select a preview option.')
+   if(!Number.isSafeInteger(body.page)||body.page<1)return fail('Invalid preview page.')
+   c={tier:body.tier,slug:'',price:0,reference:'',email:'',hash:'',expires:0}
+  }else{
+   if(!secret)return fail('Checkout is not configured.',503)
+   if(typeof body.token!=='string'||body.token.length>2000)return fail('Invalid download request.')
+   const [claims,sig,extra]=body.token.split('.')
+   if(extra||!claims||!sig||!/^[a-f0-9]{64}$/.test(sig)||!eq(sig,sign(claims,secret)))return fail('Invalid checkout authorization.',403)
+   c=JSON.parse(Buffer.from(claims,'base64url').toString('utf8'))
+   if(Date.now()>c.expires||hex(body.payload)!==c.hash)return fail('Checkout expired or the document changed. Restore the paid version or contact support.',403)
+   if(c.tier!=='branded'&&c.tier!=='clean')return fail('Invalid download tier.',403)
+  }
   const p=JSON.parse(body.payload),tool=getTool(p.slug)
-  if(!tool||tool.slug!==c.slug||downloadPrice(tool.slug,c.tier)!==c.price)return fail('Invalid document type.',403)
+  if(!tool||(!preview&&(tool.slug!==c.slug||downloadPrice(tool.slug,c.tier)!==c.price)))return fail('Invalid document type.',403)
   const draft=emptyDraft(tool)
   for(const field of tool.fields){
    const value=safe(p.draft?.values?.[field.key],field.kind==='textarea'?8000:tool.slug==='business-card'?100:500)
@@ -86,15 +96,21 @@ export async function POST(request:Request){
   const doc={...buildDocument(tool,draft,t.id),slug:tool.slug,style:t.id,accent:safeColour(p.accent,t.accent),background:safeColour(p.background,t.background),image:image||undefined,photo:photo||undefined,watermark:customWatermark||undefined}
   // Payment status is checked against the server-signed, document-bound reference.
   // Verification by reference allows recovery even if the checkout callback was missed.
+  if(!preview){
   const res=await fetch('https://api.flutterwave.com/v3/transactions/verify_by_reference?tx_ref='+encodeURIComponent(c.reference),{headers:{Authorization:'Bearer '+secret},cache:'no-store',signal:AbortSignal.timeout(12000)})
   const verified=await res.json(),tx=verified?.data
   if(!res.ok||verified.status!=='success'||tx?.status!=='successful'||tx.tx_ref!==c.reference||tx.currency!=='NGN'||Math.round(Number(tx.amount)*100)!==c.price*100||String(tx.customer?.email||'').toLowerCase()!==c.email)return fail('Payment has not been confirmed. If you paid, use Retry download rather than paying again.',402)
-  // Only the verified branded tier receives the locally bundled official seal.
+  }
+  // Only the branded tier receives the locally bundled official seal.
   const brandLogo=c.tier==='branded'
    ? 'data:image/png;base64,'+(await readFile(path.join(process.cwd(),'public/toolkit/foc-watermark.png'))).toString('base64')
    : undefined
   const pdf=await renderPdf(doc,font,c.tier==='branded',brandLogo)
   const bytes=pdf.output('arraybuffer')
+  if(preview){
+   const result=await rasterPreview(bytes,body.page)
+   return NextResponse.json(result,{headers})
+  }
   return new NextResponse(bytes,{headers:{...headers,'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="'+pdfFilename(doc.title).replace(/[^a-zA-Z0-9_.-]/g,'_')+'"'}})
  }catch{return fail('Unable to complete the request. If you already paid, keep your reference and retry the download.',500)}
 }
