@@ -6,7 +6,7 @@ const CART_KEY = 'foc_course_cart_v1'
 const EVENT = 'foc-course-cart-change'
 
 export const COURSE_FIELDS =
-  'id,title,instructor,description,price,difficulty,duration,lessons'
+  'id,title,instructor,description,price,difficulty,duration,lessons,image_url'
 
 export interface Course {
   id: string
@@ -17,6 +17,7 @@ export interface Course {
   difficulty: string | null
   duration: string | null
   lessons: string | number | null
+  image_url?: string | null
 }
 
 export function readCourseCart(): string[] {
@@ -133,3 +134,4 @@ export function difficultyStyle(difficulty: string | null) {
       return 'bg-primary/10 text-primary'
   }
 }
+// FOC_COURSE_COVER_V1

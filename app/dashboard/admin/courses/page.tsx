@@ -14,6 +14,7 @@ type Course = {
   price: number
   lessons: number
   pdf_url?: string | null
+  image_url?: string | null
   video_url?: string | null
 }
 
@@ -21,6 +22,7 @@ const emptyForm = {
   title: '', instructor: '', description: '', about: '',
   duration: '', difficulty: 'Beginner', price: 0, lessons: 0,
   pdf_url: '',
+  image_url: '',
 }
 
 // Reuse the same storage bucket and upload permissions as Manage Books.
@@ -79,6 +81,7 @@ export default function ManageCourses() {
       duration: course.duration || '', difficulty: course.difficulty || 'Beginner',
       price: Number(course.price) || 0, lessons: Number(course.lessons) || 0,
       pdf_url: course.pdf_url || '',
+      image_url: course.image_url || '',
     })
     clearFile()
     setNotice('')
@@ -127,6 +130,19 @@ export default function ManageCourses() {
       return
     }
 
+    const coverUrl = form.image_url.trim()
+
+    if (coverUrl) {
+      try {
+        if (new URL(coverUrl).protocol !== 'https:') {
+          throw new Error('Invalid protocol')
+        }
+      } catch {
+        setError('Enter a valid HTTPS cover image URL.')
+        return
+      }
+    }
+
     setSaving(true)
     let pdfUrl = form.pdf_url
     try {
@@ -146,6 +162,7 @@ export default function ManageCourses() {
         description: form.description.trim(), about: form.about.trim(),
         duration: form.duration.trim(), difficulty: form.difficulty,
         price, lessons, pdf_url: pdfUrl,
+        image_url: coverUrl || null,
         // New and updated courses are PDF-only. Existing untouched courses are not changed.
         video_url: '',
       }
@@ -229,6 +246,38 @@ export default function ManageCourses() {
                 </div>
               </div>
               {isPaid && <div><label htmlFor="course-price" className="text-sm font-medium mb-2 block">Price (NGN)</label><input id="course-price" type="number" min="0.01" step="0.01" required className="form-input" value={form.price} onChange={e => setForm({ ...form, price: Number(e.target.value) })} /></div>}
+              <div>
+
+                <label
+                  htmlFor="course-cover"
+                  className="text-sm font-medium mb-2 block"
+                >
+                  Course cover image URL (optional)
+                </label>
+
+                <input
+                  id="course-cover"
+                  type="url"
+                  className="form-input"
+                  placeholder="https://res.cloudinary.com/..."
+                  value={form.image_url}
+                  onChange={e => setForm({
+                    ...form,
+                    image_url: e.target.value
+                  })}
+                />
+
+                {form.image_url.startsWith('https://') && (
+                  <img
+                    src={form.image_url}
+                    alt="Course cover preview"
+                    referrerPolicy="no-referrer"
+                    className="mt-3 h-36 max-w-full object-contain rounded-lg bg-paper"
+                  />
+                )}
+
+              </div>
+
               <div className="pt-4 border-t border-black/5">
                 <label htmlFor="course-pdf" className="text-sm font-medium mb-2 block">Course PDF file</label>
                 {form.pdf_url && <div className="mb-3 text-sm text-green-600"><i className="fas fa-check-circle mr-2" />Current PDF saved. <a className="underline" href={form.pdf_url} target="_blank" rel="noopener noreferrer">View PDF</a></div>}
@@ -266,3 +315,5 @@ export default function ManageCourses() {
     </div>
   )
 }
+
+// FOC_COURSE_COVER_V1

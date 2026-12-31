@@ -224,6 +224,21 @@ export default function CoursesPage() {
                 className="premium-card p-5 sm:p-7 flex flex-col h-full group focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               >
 
+                {course.image_url && (
+                  <div className="bg-paper rounded-xl overflow-hidden mb-5 aspect-[4/3] flex items-center justify-center p-3">
+
+                    <img
+                      src={course.image_url}
+                      alt={course.title}
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain"
+                    />
+
+                  </div>
+                )}
+
                 <div className="flex justify-between items-start gap-3 mb-5">
 
                   {course.difficulty && (
@@ -308,3 +323,4 @@ export default function CoursesPage() {
     </main>
   )
 }
+// FOC_COURSE_COVER_V1

@@ -214,6 +214,20 @@ export default function AboutCoursePage() {
             </p>
           )}
 
+          {course.image_url && (
+            <div className="mt-7 bg-paper rounded-xl p-4 flex justify-center">
+
+              <img
+                src={course.image_url}
+                alt={course.title}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="max-w-full w-auto max-h-[450px] object-contain rounded-lg"
+              />
+
+            </div>
+          )}
+
           {/* COURSE FACTS */}
 
           <div className="grid grid-cols-3 gap-3 py-6 mt-7 border-y border-black/10">
@@ -442,3 +456,4 @@ export default function AboutCoursePage() {
     </main>
   )
 }
+// FOC_COURSE_COVER_V1

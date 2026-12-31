@@ -104,7 +104,7 @@ export default async function Home() {
   const [providersRes, newsRes, coursesRes, booksRes] = await Promise.all([
     supabase.from('providers').select('*').eq('is_approved', true),
     supabase.from('news_updates').select('*').order('created_at', { ascending: false }).limit(3),
-    supabase.from('courses').select('id,title,instructor,description,price,difficulty,duration,lessons').order('created_at', { ascending: false }).order('id').limit(4),
+    supabase.from('courses').select('id,title,instructor,description,price,difficulty,duration,lessons,image_url').order('created_at', { ascending: false }).order('id').limit(4),
     supabase.from('books').select('id,title,author,description,price,cover_config').order('created_at', { ascending: false }).order('id').limit(4)
   ])
 
@@ -247,6 +247,21 @@ export default async function Home() {
                     </span>
                     {course.difficulty && <span className="text-[10px] sm:text-xs font-medium text-muted">{course.difficulty}</span>}
                   </div>
+                  {course.image_url && (
+                    <div className="bg-paper rounded-lg overflow-hidden mb-3 aspect-[4/3] flex items-center justify-center p-2">
+
+                      <img
+                        src={course.image_url}
+                        alt={course.title}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain"
+                      />
+
+                    </div>
+                  )}
+
                   <h3 className="font-semibold text-base sm:text-lg leading-snug group-hover:text-primary transition break-words">{course.title}</h3>
                   {course.instructor && <p className="text-xs text-muted mt-1.5 break-words">{course.instructor}</p>}
                   {course.description && <p className="text-xs sm:text-sm text-muted leading-relaxed line-clamp-2 mt-3">{course.description}</p>}
@@ -622,3 +637,5 @@ export default async function Home() {
     </>
   )
 }
+
+// FOC_COURSE_COVER_V1
