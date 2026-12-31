@@ -1,145 +1,310 @@
 'use client'
+
 import { useState, useEffect } from 'react'
-import { supabase } from '@/lib/supabase/client'
-import { generateReference } from '@/lib/paystack'
 import Link from 'next/link'
 
+import { supabase } from '@/lib/supabase/client'
+
+import {
+  COURSE_FIELDS,
+  coursePrice,
+  difficultyStyle,
+  useCourseCart,
+} from '@/lib/course-cart'
+
+import type { Course } from '@/lib/course-cart'
+
 export default function CoursesPage() {
-  const [reader, setReader] = useState<any>(null)
-  const [courses, setCourses] = useState<any[]>([])
-  const [enrolledCourseIds, setEnrolledCourseIds] = useState<string[]>([])
+  const [courses, setCourses] = useState<Course[]>([])
   const [loading, setLoading] = useState(true)
-  const [toast, setToast] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'all' | 'mine'>('all')
+  const [error, setError] = useState(false)
+  const [query, setQuery] = useState('')
+  const [difficulty, setDifficulty] = useState('all')
+
+  const { ids } = useCourseCart()
 
   useEffect(() => {
-    const storedReader = localStorage.getItem('foc_reader')
-    if (storedReader) {
-      try { const p = JSON.parse(storedReader); if (p && p.email) setReader(p); else { localStorage.removeItem('foc_reader'); setLoading(false) } } catch (e) { localStorage.removeItem('foc_reader'); setLoading(false) }
-    } else { setLoading(false) }
+    let active = true
+
+    async function fetchCourses() {
+      try {
+        const rows: Course[] = []
+        const limit = 200
+
+        for (
+          let offset = 0;
+          ;
+          offset += limit
+        ) {
+          const { data, error } = await supabase
+            .from('courses')
+            .select(COURSE_FIELDS)
+            .order('created_at', {
+              ascending: false,
+            })
+            .order('id')
+            .range(offset, offset + limit - 1)
+
+          if (error) throw error
+
+          const batch =
+            (data ?? []) as unknown as Course[]
+
+          rows.push(
+            ...batch.map(course => ({
+              ...course,
+              id: String(course.id),
+            }))
+          )
+
+          if (batch.length < limit) break
+        }
+
+        if (active) setCourses(rows)
+      } catch (error) {
+        console.error('Courses error:', error)
+
+        if (active) setError(true)
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    void fetchCourses()
+
+    return () => {
+      active = false
+    }
   }, [])
 
-  useEffect(() => {
-    if (!reader) return
-    const fetchData = async () => {
-      setLoading(true)
-      const { data: coursesData } = await supabase.from('courses').select('*').order('created_at', { ascending: false })
-      setCourses(coursesData || [])
-      const { data: enrollments } = await supabase.from('course_enrollments').select('course_id').eq('reader_email', reader.email.toLowerCase())
-      setEnrolledCourseIds(enrollments?.map((e: any) => e.course_id) || [])
-      setLoading(false)
-    }
-    fetchData()
-  }, [reader])
+  const words = query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
 
-  const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(null), 4000) }
-  const handleLogout = () => { localStorage.removeItem('foc_reader'); setReader(null); setEnrolledCourseIds([]); setCourses([]); setActiveTab('all') }
+  const displayedCourses = courses.filter(course => {
+    const text = [
+      course.title,
+      course.instructor,
+      course.description,
+      course.difficulty,
+    ]
+      .join(' ')
+      .toLowerCase()
 
-  const handleBuyCourse = async (course: any) => {
-    const flwKey = process.env.NEXT_PUBLIC_FLW_PUBLIC_KEY
-    if (!flwKey || !(window as any).FlutterwaveCheckout) {
-      window.dispatchEvent(new CustomEvent('show-fallback-payment', { detail: { amount: course.price.toLocaleString(), description: `${course.title} (Course)` }}))
-      return
-    }
-    const reference = generateReference('COURSE')
-    const buyerEmail = reader?.email.toLowerCase()
-    await supabase.from('payments').insert({ amount: course.price, status: 'pending', reference, item_type: 'course', item_id: course.id, email: buyerEmail })
-    try {
-      (window as any).FlutterwaveCheckout({
-        public_key: flwKey,
-        tx_ref: reference,
-        amount: course.price,
-        currency: 'NGN',
-        payment_options: 'card, banktransfer, ussd',
-        customer: { email: buyerEmail },
-        callback: function(data: any) {
-          if (data.status === 'successful' || data.status === 'completed') {
-            const vp = async () => {
-              await supabase.from('payments').update({ status: 'success' }).eq('reference', reference)
-              await supabase.from('course_enrollments').insert({ reader_email: buyerEmail, course_id: course.id, reference: reference })
-              setEnrolledCourseIds(prev => [...prev, course.id])
-              showToast('Enrollment successful! You can now start the course.')
-            }; vp()
-          }
-        },
-        onclose: function() {}
-      })
-    } catch (error) { showToast('Error initiating payment.') }
-  }
-
-  if (!reader) {
-    return (
-      <div className="max-w-md mx-auto px-6 py-32 text-center">
-        <div className="inline-flex items-center gap-2.5 text-xs tracking-[0.25em] uppercase text-primary font-medium mb-6">
-          <span className="w-6 h-px bg-primary"></span>The Campus<span className="w-6 h-px bg-primary"></span>
-        </div>
-        <h1 className="serif text-4xl md:text-5xl mb-4">Learning <span className="gradient-text">Portal</span></h1>
-        <p className="text-muted mb-12">Please log in to browse, enroll, and start learning.</p>
-        <Link href="/login?redirect=/courses" className="btn-primary !py-4 !px-8">Login / Register</Link>
-      </div>
+    const matchesSearch = words.every(
+      word => text.includes(word)
     )
-  }
 
-  const displayedCourses = activeTab === 'mine' ? courses.filter((c: any) => enrolledCourseIds.includes(c.id) || c.price === 0) : courses
+    const matchesDifficulty =
+      difficulty === 'all' ||
+      course.difficulty?.toLowerCase() === difficulty
+
+    return matchesSearch && matchesDifficulty
+  })
 
   return (
-    <div className="relative overflow-hidden">
-      {toast && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[100] animate-[slideUp_0.3s_ease]">
-          <div className="flex items-center gap-3 px-6 py-4 rounded-full shadow-2xl text-white text-sm font-medium bg-green-600"><i className="fas fa-check-circle text-lg"></i><span>{toast}</span></div>
-        </div>
-      )}
-      <div className="max-w-7xl mx-auto px-6 lg:px-10 py-32">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
-          <div>
-            <div className="section-label mb-6">Learn from doers</div>
-            <h1 className="serif" style={{ fontSize: 'clamp(40px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>Your <span className="serif-italic gradient-text">Courses.</span></h1>
-            <p className="text-muted mt-4 text-sm">Welcome back, <span className="font-medium text-ink">{reader.name}</span></p>
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-12 sm:pt-20 lg:pt-32 pb-20">
+
+      {/* PAGE HEADING */}
+
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 mb-10">
+
+        <div>
+          <div className="section-label mb-4">
+            Learn from doers
           </div>
-          <button onClick={handleLogout} className="btn-secondary !py-2.5 !px-5 text-sm">Log Out</button>
+
+          <h1 className="serif text-[clamp(42px,6vw,72px)] leading-none tracking-tight">
+            Explore{' '}
+            <span className="serif-italic gradient-text">
+              Courses.
+            </span>
+          </h1>
+
+          <p className="text-muted mt-4 max-w-xl">
+            Build practical skills through courses
+            taught by professionals and experienced
+            practitioners.
+          </p>
         </div>
-        <div className="flex gap-2 mb-10 border-b border-black/5 pb-4">
-          <button onClick={() => setActiveTab('all')} className={`px-5 py-2.5 rounded-full text-sm font-medium transition ${activeTab === 'all' ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`}>All Courses</button>
-          <button onClick={() => setActiveTab('mine')} className={`px-5 py-2.5 rounded-full text-sm font-medium transition ${activeTab === 'mine' ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`}>My Courses ({enrolledCourseIds.length})</button>
-        </div>
-        {loading ? (
-          <div className="text-center py-20 text-muted">Loading courses...</div>
-        ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {displayedCourses.map((course: any) => {
-              const isEnrolled = enrolledCourseIds.includes(course.id)
-              const isFree = course.price === 0
-              return (
-                <div key={course.id} className="premium-card p-8 flex flex-col">
-                  <div className="flex items-start justify-between mb-6">
-                    <span className={`px-3 py-1 rounded-full text-xs font-medium ${course.difficulty === 'Beginner' ? 'bg-green-100 text-green-800' : course.difficulty === 'Intermediate' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}`}>{course.difficulty}</span>
-                    <div className="text-right"><div className="text-xs text-muted">Price</div><div className="serif text-2xl">{course.price === 0 ? 'Free' : `₦${course.price.toLocaleString()}`}</div></div>
-                  </div>
-                  <h3 className="serif text-3xl mb-3 leading-tight">{course.title}</h3>
-                  <p className="text-muted leading-relaxed mb-6 flex-1">{course.description}</p>
-                  <div className="grid grid-cols-3 gap-4 py-5 border-y border-black/5 mb-6 text-center">
-                    <div><div className="text-xs text-muted mb-1">Instructor</div><div className="text-sm font-medium truncate">{course.instructor}</div></div>
-                    <div><div className="text-xs text-muted mb-1">Duration</div><div className="text-sm font-medium">{course.duration}</div></div>
-                    <div><div className="text-xs text-muted mb-1">Lessons</div><div className="text-sm font-medium">{course.lessons}</div></div>
-                  </div>
-                  <div className="mt-auto space-y-2">
-                    {isEnrolled || isFree ? (
-                      <Link href={`/courses/${course.id}`} className="btn-primary w-full justify-center !py-3 text-sm"><i className="fas fa-play"></i> Start Course</Link>
-                    ) : (
-                      <div className="flex gap-2">
-                        <button onClick={() => handleBuyCourse(course)} className="flex-1 btn-primary justify-center !py-3 text-sm"><i className="fas fa-cart-shopping text-xs"></i> Enroll</button>
-                        <Link href={`/courses/${course.id}`} className="flex-1 btn-secondary justify-center !py-3 text-sm !bg-paper"><i className="fas fa-info-circle text-xs"></i> About</Link>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-            {displayedCourses.length === 0 && (<div className="col-span-full text-center py-20 text-muted">No courses available.</div>)}
-          </div>
-        )}
+
+        <Link
+          href="/courses/cart"
+          className="btn-secondary !py-3 !px-5 self-start sm:self-auto text-sm"
+        >
+          <i
+            className="fas fa-bag-shopping"
+            aria-hidden="true"
+          />
+
+          Cart
+
+          <span className="bg-primary text-white min-w-6 h-6 px-1 rounded-full flex items-center justify-center text-xs">
+            {ids.length}
+          </span>
+        </Link>
+
       </div>
-      <style>{`@keyframes slideUp { from { transform: translate(-50%, 20px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }`}</style>
-    </div>
+
+      {/* SEARCH AND FILTER */}
+
+      <div className="flex flex-col sm:flex-row gap-3 mb-8">
+
+        <div className="relative flex-1">
+
+          <i
+            className="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-muted text-sm"
+            aria-hidden="true"
+          />
+
+          <input
+            type="search"
+            value={query}
+            onChange={e =>
+              setQuery(e.target.value)
+            }
+            placeholder="Search courses or instructors"
+            aria-label="Search courses"
+            className="w-full bg-white border border-black/10 rounded-xl pl-11 pr-4 py-3.5 text-sm focus:outline-none focus:border-primary"
+          />
+
+        </div>
+
+        <select
+          value={difficulty}
+          onChange={e =>
+            setDifficulty(e.target.value)
+          }
+          aria-label="Course difficulty"
+          className="bg-white border border-black/10 rounded-xl px-4 py-3.5 text-sm text-ink focus:outline-none focus:border-primary"
+        >
+          <option value="all">All levels</option>
+          <option value="beginner">Beginner</option>
+          <option value="intermediate">
+            Intermediate
+          </option>
+          <option value="advanced">Advanced</option>
+        </select>
+
+      </div>
+
+      {/* COURSE CATALOGUE */}
+
+      {loading ? (
+        <p
+          className="py-20 text-center text-muted"
+          role="status"
+        >
+          Loading courses…
+        </p>
+      ) : error ? (
+        <p
+          className="py-20 text-center text-muted"
+          role="alert"
+        >
+          Unable to load courses. Please refresh.
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-muted mb-5">
+            {displayedCourses.length}{' '}
+            {displayedCourses.length === 1
+              ? 'course'
+              : 'courses'}
+          </p>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+
+            {displayedCourses.map(course => (
+              <Link
+                key={course.id}
+                href={`/courses/${course.id}`}
+                className="premium-card p-5 sm:p-7 flex flex-col h-full group focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              >
+
+                <div className="flex justify-between items-start gap-3 mb-5">
+
+                  {course.difficulty && (
+                    <span
+                      className={`
+                        px-3 py-1 rounded-full
+                        text-xs font-medium
+                        ${difficultyStyle(
+                          course.difficulty
+                        )}
+                      `}
+                    >
+                      {course.difficulty}
+                    </span>
+                  )}
+
+                  <span className="font-semibold text-primary text-sm ml-auto">
+                    {coursePrice(course.price)}
+                  </span>
+
+                </div>
+
+                <h2 className="serif text-2xl sm:text-3xl leading-tight mb-3 group-hover:text-primary transition">
+                  {course.title}
+                </h2>
+
+                {course.instructor && (
+                  <p className="text-sm text-muted mb-3">
+                    By {course.instructor}
+                  </p>
+                )}
+
+                <p className="text-sm text-muted leading-relaxed line-clamp-3 mb-6 flex-1">
+                  {course.description}
+                </p>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted border-t border-black/10 pt-4">
+
+                  {course.duration && (
+                    <span className="inline-flex items-center gap-2">
+                      <i
+                        className="fas fa-clock"
+                        aria-hidden="true"
+                      />
+
+                      {course.duration}
+                    </span>
+                  )}
+
+                  {course.lessons != null && (
+                    <span className="inline-flex items-center gap-2">
+                      <i
+                        className="fas fa-graduation-cap"
+                        aria-hidden="true"
+                      />
+
+                      {course.lessons} lessons
+                    </span>
+                  )}
+
+                  <i
+                    className="fas fa-arrow-up-right-from-square ml-auto text-primary"
+                    aria-hidden="true"
+                  />
+
+                </div>
+              </Link>
+            ))}
+
+          </div>
+
+          {displayedCourses.length === 0 && (
+            <p className="py-20 text-center text-muted">
+              {query || difficulty !== 'all'
+                ? 'No courses match your search.'
+                : 'No courses available yet.'}
+            </p>
+          )}
+        </>
+      )}
+
+    </main>
   )
 }

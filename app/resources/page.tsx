@@ -1,73 +1,14 @@
-'use client'
-import { useState, useEffect } from 'react'
-import { supabase } from '@/lib/supabase/client'
-import ResourceCard from '@/components/ResourceCard'
-
-export default function ResourcesPage() {
-  const [resources, setResources] = useState<any[]>([])
-  const [filter, setFilter] = useState('all')
-
-  useEffect(() => {
-    const fetchResources = async () => {
-      const { data } = await supabase.from('resources').select('*').order('created_at', { ascending: false })
-      setResources(data || [])
-    }
-    fetchResources()
-  }, [])
-
-  const filteredResources = filter === 'all' 
-    ? resources 
-    : resources.filter((r: any) => r.type === filter)
-
-  const tabs = [
-    { key: 'all', label: 'All' },
-    { key: 'book', label: 'Books' },
-    { key: 'podcast', label: 'Podcasts' },
-    { key: 'movie', label: 'Movies' },
-    { key: 'tool', label: 'Tools' },
-    { key: 'article', label: 'Articles' },
-    { key: 'recommendation', label: 'Recommendations' },
-  ]
-
-  return (
-    <div className="py-32 relative">
-      <div className="max-w-7xl mx-auto px-6 lg:px-10">
-        <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2.5 text-xs tracking-[0.25em] uppercase text-primary font-medium mb-6">
-            <span className="w-6 h-px bg-primary"></span>
-            The library
-            <span className="w-6 h-px bg-primary"></span>
-          </div>
-          <h1 className="serif" style={{ fontSize: 'clamp(40px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
-            Resources for the <span className="serif-italic gradient-text">lifelong learner.</span>
-          </h1>
-        </div>
-
-        {/* Filter Toggles */}
-        <div className="flex flex-wrap justify-center gap-2 mb-12">
-          {tabs.map(tab => (
-            <button 
-              key={tab.key}
-              onClick={() => setFilter(tab.key)}
-              className={`tab-btn ${filter === tab.key ? 'active' : ''}`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredResources.map((r: any) => (
-            <ResourceCard key={r.id} resource={r} />
-          ))}
-          
-          {filteredResources.length === 0 && (
-            <div className="col-span-full text-center py-20 text-muted">
-              No resources available in this category yet. Check back soon!
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import GuideLibrary from '@/components/toolkit/GuideLibrary'
+import { learningLinks, opportunityLinks } from '@/lib/campus-guides'
+export const metadata: Metadata={title:'Resources & Career Centre',description:'Practical career advice, professional development, business resources, learning paths and free tools from FindOneCampus.'}
+export default function ResourcesPage(){return <div className="campus-shell campus-hub">
+ <nav className="campus-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span>/</span><span>Resources</span></nav>
+ <header className="campus-hub-hero campus-resource-hero"><div><p className="campus-kicker">FindOneCampus / Resource Centre</p><h1>Knowledge for <em>what comes next.</em></h1><p className="campus-lead">Practical advice for the world of work, learning and business. Find the guidance, tools and connections that help you take the next step.</p><div className="campus-hero-actions"><Link href="/toolkit" className="campus-action">Open Campus Toolkit <i className="fas fa-arrow-right" aria-hidden="true"/></Link><a href="#guides" className="campus-outline">Browse guides</a></div></div><div className="campus-resource-index"><p className="campus-kicker">Find your starting point</p>{[{name:'Career development',href:'#guides',icon:'fa-briefcase'},{name:'Education and qualifications',href:'#learning',icon:'fa-graduation-cap'},{name:'Professional visibility',href:'#guides',icon:'fa-users'},{name:'Employment opportunities',href:'#opportunities',icon:'fa-globe'}].map(x=><a href={x.href} key={x.name}><i className={`fas ${x.icon}`} aria-hidden="true"/><span>{x.name}</span><i className="fas fa-arrow-right" aria-hidden="true"/></a>)}</div></header>
+ <GuideLibrary/>
+ <section className="campus-resource-callout campus-whatsapp" id="opportunities"><div><p className="campus-kicker">Timely opportunities</p><h2>Stay close to the things that matter.</h2><p>Our official WhatsApp channel is the place for timely job vacancies, internships, scholarships and global fellowships. Check official listings for deadlines and eligibility.</p></div><a href="https://whatsapp.com/channel/0029Vb75uej0wajzyNM1hN2k" target="_blank" rel="noopener noreferrer" className="campus-action"><i className="fab fa-whatsapp" aria-hidden="true"/> Join the channel</a></section>
+ <section className="campus-hub-section"><div className="campus-heading-row"><h2>Employment &amp; scholarship sources</h2></div><p className="campus-small mb-4">External platforms may have separate account requirements, fees or eligibility rules. Always check the original listing.</p><div className="campus-directory">{opportunityLinks.map(l=><a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer"><div><h3>{l.title}</h3><p>{l.desc}</p></div><i className="fas fa-arrow-up-right-from-square" aria-hidden="true"/></a>)}</div></section>
+ <section className="campus-hub-section" id="learning"><div className="campus-heading-row"><h2>Learning &amp; qualifications</h2><Link className="campus-text-button" href="/courses">Campus courses <i className="fas fa-arrow-right" aria-hidden="true"/></Link></div><div className="campus-directory">{learningLinks.map(l=><a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer"><div><h3>{l.title}</h3><p>{l.desc}</p></div><i className="fas fa-arrow-up-right-from-square" aria-hidden="true"/></a>)}</div></section>
+ <section className="campus-resource-callout"><div><h2>Discover the original resource library.</h2><p>Browse the published books, podcasts, movies, articles and recommendations from FindOneCampus.</p></div><Link className="campus-outline" href="/resources/library">Browse resource library <i className="fas fa-arrow-right" aria-hidden="true"/></Link></section>
+ </div>}

@@ -1,159 +1,267 @@
 'use client'
-import { useState, useEffect } from 'react'
-import { supabase } from '@/lib/supabase/client'
-import { generateReference } from '@/lib/paystack'
+
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { supabase } from '@/lib/supabase/client'
+
+import {
+  BOOK_FIELDS,
+  bookPrice,
+  useBookCart,
+} from '@/lib/book-cart'
+
+import type { Book } from '@/lib/book-cart'
+import BookCover from '@/components/BookCover'
 
 export default function BooksPage() {
-  const [reader, setReader] = useState<any>(null)
-  const [books, setBooks] = useState<any[]>([])
-  const [ownedBookIds, setOwnedBookIds] = useState<string[]>([])
+  const [books, setBooks] = useState<Book[]>([])
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState('latest')
   const [loading, setLoading] = useState(true)
-  const [toast, setToast] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'all' | 'mine'>('all')
+  const [error, setError] = useState(false)
+
+  const { ids } = useBookCart()
 
   useEffect(() => {
-    const storedReader = localStorage.getItem('foc_reader')
-    if (storedReader) {
+    let active = true
+
+    async function load() {
       try {
-        const parsedReader = JSON.parse(storedReader)
-        if (parsedReader && parsedReader.email) setReader(parsedReader)
-        else { localStorage.removeItem('foc_reader'); setLoading(false) }
-      } catch (e) { localStorage.removeItem('foc_reader'); setLoading(false) }
-    } else { setLoading(false) }
+        const rows: Book[] = []
+        const limit = 200
+
+        for (
+          let offset = 0;
+          ;
+          offset += limit
+        ) {
+          const { data, error } = await supabase
+            .from('books')
+            .select(BOOK_FIELDS)
+            .order('created_at', { ascending: false })
+            .order('id')
+            .range(offset, offset + limit - 1)
+
+          if (error) throw error
+
+          const batch = (data ?? []) as unknown as Book[]
+
+          rows.push(
+            ...batch.map(book => ({
+              ...book,
+              id: String(book.id),
+            }))
+          )
+
+          if (batch.length < limit) break
+        }
+
+        if (active) setBooks(rows)
+      } catch (error) {
+        console.error('Book catalogue error:', error)
+
+        if (active) setError(true)
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+
+    void load()
+
+    return () => {
+      active = false
+    }
   }, [])
 
-  useEffect(() => {
-    if (!reader) return
-    const fetchData = async () => {
-      setLoading(true)
-      const { data: booksData } = await supabase.from('books').select('*').order('created_at', { ascending: false })
-      setBooks(booksData || [])
-      const { data: purchasesData } = await supabase.from('book_purchases').select('book_id').eq('reader_email', reader.email.toLowerCase())
-      setOwnedBookIds(purchasesData?.map((p: any) => p.book_id) || [])
-      setLoading(false)
-    }
-    fetchData()
-  }, [reader])
+  const words = query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
 
-  const showToast = (message: string) => { setToast(message); setTimeout(() => setToast(null), 4000) }
-  const handleLogout = () => { localStorage.removeItem('foc_reader'); setReader(null); setOwnedBookIds([]); setBooks([]); setActiveTab('all') }
+  const displayed = books.filter(book => {
+    const text = [
+      book.title,
+      book.author,
+      book.description,
+    ]
+      .join(' ')
+      .toLowerCase()
 
-  const handleBuyBook = async (book: any) => {
-    const flwKey = process.env.NEXT_PUBLIC_FLW_PUBLIC_KEY
-    
-    // Fallback to Manual Bank Transfer if Flutterwave is not configured
-    if (!flwKey || !(window as any).FlutterwaveCheckout) {
-      window.dispatchEvent(new CustomEvent('show-fallback-payment', { detail: { amount: book.price.toLocaleString(), description: `${book.title} (Book)` }}))
-      return
-    }
+    return words.every(word => text.includes(word))
+  })
 
-    const reference = generateReference('BOOK')
-    const buyerEmail = reader?.email.toLowerCase()
-
-    await supabase.from('payments').insert({ amount: book.price, status: 'pending', reference, item_type: 'book', item_id: book.id, email: buyerEmail })
-
-    try {
-      (window as any).FlutterwaveCheckout({
-        public_key: flwKey,
-        tx_ref: reference,
-        amount: book.price,
-        currency: 'NGN',
-        payment_options: 'card, banktransfer, ussd',
-        customer: { email: buyerEmail },
-        callback: function(data: any) {
-          if (data.status === 'successful' || data.status === 'completed') {
-            const verifyPayment = async () => {
-              await supabase.from('payments').update({ status: 'success' }).eq('reference', reference)
-              await supabase.from('book_purchases').insert({ reader_email: buyerEmail, book_id: book.id, reference: reference })
-              setOwnedBookIds(prev => [...prev, book.id])
-              showToast('Purchase successful! You can now read the book.')
-            }
-            verifyPayment()
-          }
-        },
-        onclose: function() {}
-      })
-    } catch (error) { showToast('Error initiating payment.') }
-  }
-
-  if (!reader) {
-    return (
-      <div className="max-w-md mx-auto px-6 py-32 text-center">
-        <div className="inline-flex items-center gap-2.5 text-xs tracking-[0.25em] uppercase text-primary font-medium mb-6">
-          <span className="w-6 h-px bg-primary"></span>The Bookstore<span className="w-6 h-px bg-primary"></span>
-        </div>
-        <h1 className="serif text-4xl md:text-5xl mb-4">Reader <span className="gradient-text">Portal</span></h1>
-        <p className="text-muted mb-12">Please log in to browse, buy, and read your books.</p>
-        <Link href="/login?redirect=/books" className="btn-primary !py-4 !px-8">Login / Register</Link>
-      </div>
+  if (sort === 'low') {
+    displayed.sort(
+      (a, b) => Number(a.price) - Number(b.price)
     )
   }
 
-  const displayedBooks = activeTab === 'mine' ? books.filter((b: any) => ownedBookIds.includes(b.id) || b.price === 0) : books
+  if (sort === 'high') {
+    displayed.sort(
+      (a, b) => Number(b.price) - Number(a.price)
+    )
+  }
+
+  if (sort === 'title') {
+    displayed.sort(
+      (a, b) => a.title.localeCompare(b.title)
+    )
+  }
 
   return (
-    <div className="relative overflow-hidden">
-      {toast && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[100] animate-[slideUp_0.3s_ease]">
-          <div className="flex items-center gap-3 px-6 py-4 rounded-full shadow-2xl text-white text-sm font-medium bg-green-600">
-            <i className="fas fa-check-circle text-lg"></i><span>{toast}</span>
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-12 sm:pt-20 lg:pt-32 pb-20">
+
+      {/* PAGE HEADING */}
+
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 mb-9 sm:mb-12">
+
+        <div>
+          <div className="section-label mb-4">
+            The bookstore
           </div>
+
+          <h1 className="serif text-[clamp(42px,6vw,72px)] leading-none tracking-tight">
+            Explore{' '}
+            <span className="serif-italic gradient-text">
+              Books.
+            </span>
+          </h1>
+
+          <p className="text-muted text-sm sm:text-base mt-4 max-w-lg">
+            Discover books from independent authors and
+            find your next great read.
+          </p>
         </div>
-      )}
-      <div className="max-w-7xl mx-auto px-6 lg:px-10 py-32">
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
-          <div>
-            <div className="section-label mb-6">The bookstore</div>
-            <h1 className="serif" style={{ fontSize: 'clamp(40px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>Your <span className="serif-italic gradient-text">Library.</span></h1>
-            <p className="text-muted mt-4 text-sm">Welcome back, <span className="font-medium text-ink">{reader.name}</span></p>
-          </div>
-          <button onClick={handleLogout} className="btn-secondary !py-2.5 !px-5 text-sm">Log Out</button>
-        </div>
-        <div className="flex gap-2 mb-10 border-b border-black/5 pb-4">
-          <button onClick={() => setActiveTab('all')} className={`px-5 py-2.5 rounded-full text-sm font-medium transition ${activeTab === 'all' ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`}>All Books</button>
-          <button onClick={() => setActiveTab('mine')} className={`px-5 py-2.5 rounded-full text-sm font-medium transition ${activeTab === 'mine' ? 'bg-ink text-white' : 'text-muted hover:text-ink'}`}>My Books ({ownedBookIds.length})</button>
-        </div>
-        {loading ? (
-          <div className="text-center py-20 text-muted">Loading your library...</div>
-        ) : (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {displayedBooks.map((book: any) => {
-              const isOwned = ownedBookIds.includes(book.id)
-              const isFree = book.price === 0
-              return (
-                <div key={book.id} className="premium-card p-6 flex flex-col">
-                  <div className="aspect-[3/4] rounded-lg mb-6 relative overflow-hidden shadow-xl flex flex-col justify-between p-6 text-white" style={book.cover_config?.image_url ? { backgroundImage: `url(${book.cover_config.image_url})`, backgroundSize: 'cover', backgroundPosition: 'center' } : { background: book.cover_config?.bg || 'linear-gradient(135deg, #1A1A1A, #C1121F)' }}>
-                    {!book.cover_config?.image_url && (
-                      <>
-                        <div className="text-[10px] tracking-[0.3em] opacity-70">{book.cover_config?.label || 'FOC PRESS'}</div>
-                        <div>
-                          <div className="serif text-2xl leading-tight mb-2">{book.title}</div>
-                          <div className="text-xs opacity-70 italic">{book.cover_config?.sub || 'Book'}</div>
-                          <div className="text-xs mt-4 opacity-80">by {book.author}</div>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <p className="text-sm text-muted leading-relaxed mb-5 flex-1">{book.description}</p>
-                  <div className="mt-auto space-y-2">
-                    {isOwned || isFree ? (
-                      <Link href={`/books/${book.id}`} className="btn-primary w-full justify-center !py-3 text-sm"><i className="fas fa-book-open"></i> Read / Download</Link>
-                    ) : (
-                      <div className="flex gap-2">
-                        <button onClick={() => handleBuyBook(book)} className="flex-1 btn-primary justify-center !py-3 text-sm"><i className="fas fa-cart-shopping text-xs"></i> Buy ₦{book.price.toLocaleString()}</button>
-                        <Link href={`/books/${book.id}`} className="flex-1 btn-secondary justify-center !py-3 text-sm !bg-paper"><i className="fas fa-info-circle text-xs"></i> About</Link>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-            {displayedBooks.length === 0 && (<div className="col-span-full text-center py-20 text-muted">No books available.</div>)}
-          </div>
-        )}
+
+        <Link
+          href="/books/cart"
+          className="btn-secondary !py-3 !px-5 self-start sm:self-auto inline-flex items-center gap-2 text-sm"
+        >
+          <i
+            className="fas fa-bag-shopping"
+            aria-hidden="true"
+          />
+
+          Cart
+
+          <span className="bg-primary text-white min-w-6 h-6 px-1 rounded-full flex items-center justify-center text-xs">
+            {ids.length}
+          </span>
+        </Link>
+
       </div>
-      <style>{`@keyframes slideUp { from { transform: translate(-50%, 20px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }`}</style>
-    </div>
+
+      {/* SEARCH AND FILTERS */}
+
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-7">
+
+        <div className="relative flex-1">
+          <i
+            className="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-muted text-sm"
+            aria-hidden="true"
+          />
+
+          <input
+            type="search"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Search by book title or author"
+            aria-label="Search books"
+            className="w-full bg-white border border-black/10 rounded-xl pl-11 pr-4 py-3.5 text-sm focus:outline-none focus:border-primary"
+          />
+        </div>
+
+        <select
+          value={sort}
+          onChange={e => setSort(e.target.value)}
+          aria-label="Sort books"
+          className="bg-white border border-black/10 rounded-xl px-4 py-3.5 text-sm text-ink focus:outline-none focus:border-primary"
+        >
+          <option value="latest">Latest first</option>
+          <option value="low">Price: low to high</option>
+          <option value="high">Price: high to low</option>
+          <option value="title">Title: A–Z</option>
+        </select>
+
+      </div>
+
+      {/* BOOK CATALOGUE */}
+
+      {loading ? (
+        <p
+          className="py-20 text-center text-muted"
+          role="status"
+        >
+          Loading books…
+        </p>
+      ) : error ? (
+        <p
+          className="py-20 text-center text-muted"
+          role="alert"
+        >
+          Books could not be loaded. Please refresh and
+          try again.
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-muted mb-5">
+            {displayed.length}{' '}
+            {displayed.length === 1 ? 'book' : 'books'}
+          </p>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+
+            {displayed.map(book => (
+              <Link
+                href={`/books/${book.id}`}
+                key={book.id}
+                className="premium-card p-2.5 sm:p-4 flex flex-col h-full rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary group"
+              >
+                <div className="overflow-hidden rounded-lg">
+                  <BookCover book={book} />
+                </div>
+
+                <div className="flex flex-col flex-1 px-1 pt-3 sm:pt-4">
+
+                  <h2 className="font-semibold text-sm sm:text-base leading-snug group-hover:text-primary transition">
+                    {book.title}
+                  </h2>
+
+                  {book.author && (
+                    <p className="text-xs sm:text-sm text-muted mt-1">
+                      {book.author}
+                    </p>
+                  )}
+
+                  <div className="flex justify-between items-center gap-2 mt-auto pt-4">
+
+                    <span className="text-primary font-semibold text-sm sm:text-base">
+                      {bookPrice(book.price)}
+                    </span>
+
+                    <i
+                      className="fas fa-arrow-up-right-from-square text-xs text-muted"
+                      aria-hidden="true"
+                    />
+                  </div>
+
+                </div>
+              </Link>
+            ))}
+
+          </div>
+
+          {displayed.length === 0 && (
+            <p className="text-center text-muted py-20">
+              {query
+                ? 'No books match your search.'
+                : 'No books available yet.'}
+            </p>
+          )}
+        </>
+      )}
+
+    </main>
   )
 }

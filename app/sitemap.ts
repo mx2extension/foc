@@ -1,12 +1,14 @@
 import { MetadataRoute } from 'next'
 import { supabase } from '@/lib/supabase/client'
+import { tools } from '@/lib/campus-toolkit'
+import { guides } from '@/lib/campus-guides'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://findoncampus.com' 
 
   // Static routes
   const staticRoutes = [
-    '', '/providers', '/books', '/courses', '/resources', '/news', '/about', '/contact', '/faq', '/community', '/shop', '/privacy', '/become-a-provider', '/terms', '/provider-login'
+    '', '/toolkit', '/resources/library', ...tools.map(t=>'/toolkit/'+t.slug), ...guides.map(g=>'/resources/guides/'+g.slug), '/providers', '/books', '/courses', '/resources', '/news', '/about', '/contact', '/faq', '/community', '/shop', '/privacy', '/become-a-provider', '/terms', '/provider-login'
   ].map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date(),

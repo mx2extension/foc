@@ -4,6 +4,8 @@ import Link from 'next/link'
 
 export default function Hero() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const copyRef = useRef<HTMLDivElement>(null)
+  const [copyVisible, setCopyVisible] = useState(false)
   
   // Typing animation states
   const [count, setCount] = useState(0)
@@ -19,6 +21,33 @@ export default function Hero() {
       return () => clearTimeout(timer)
     }
   }, [count, totalLength])
+
+  // Reveal the supporting text only when visitors can actually see it.
+  useEffect(() => {
+    const copy = copyRef.current
+    if (!copy) return
+
+    if (
+      typeof IntersectionObserver === 'undefined' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setCopyVisible(true)
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          setCopyVisible(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.05 }
+    )
+
+    observer.observe(copy)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -119,20 +148,50 @@ export default function Hero() {
         .animate-glow-pulse {
           animation: glow-pulse 2s ease-in-out infinite;
         }
+
+        /* A gentle entrance for the introductory text and every search line. */
+        @keyframes foc-hero-fly-in {
+          0% {
+            opacity: 0;
+            transform: translate3d(0, 16px, 0);
+          }
+          100% {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+        }
+
+        .foc-hero-copy[data-copy-visible='false'] .foc-hero-fly-in {
+          opacity: 0;
+          transform: translate3d(0, 16px, 0);
+        }
+
+        .foc-hero-copy[data-copy-visible='true'] .foc-hero-fly-in {
+          animation: foc-hero-fly-in 1050ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .foc-hero-copy .foc-hero-fly-in {
+            opacity: 1 !important;
+            transform: none !important;
+            animation: none !important;
+          }
+        }
       `}</style>
 
-      <section className="relative min-h-screen flex flex-col justify-center pt-32 pb-20 overflow-hidden">
+      <section className="relative flex flex-col justify-start pt-6 pb-12 sm:pt-10 sm:pb-16 lg:min-h-screen lg:justify-center lg:pt-32 lg:pb-20 overflow-hidden">
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full z-0 pointer-events-none" />
 
         <div className="relative max-w-7xl mx-auto px-6 lg:px-10 w-full z-20 pointer-events-none">
           
           {/* Interactive Quick Nav Dock - Placed cleanly at the top on mobile, floating on desktop */}
-          <div className="grid grid-cols-6 gap-2 mb-8 z-50 pointer-events-auto bg-white/70 backdrop-blur-md p-2.5 rounded-2xl shadow-sm border border-black/5 lg:absolute lg:top-[12%] lg:right-[5%] lg:w-auto lg:grid-cols-3 lg:bg-transparent lg:backdrop-blur-none lg:p-0 lg:border-none lg:shadow-none">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-8 z-50 pointer-events-auto bg-white/70 backdrop-blur-md p-2.5 rounded-2xl shadow-sm border border-black/5 lg:absolute lg:top-[12%] lg:right-[5%] lg:w-auto lg:grid-cols-3 lg:bg-transparent lg:backdrop-blur-none lg:p-0 lg:border-none lg:shadow-none">
             {[
               { href: '/providers', icon: 'fa-user-tie', label: 'Providers', bg: 'bg-primary text-white shadow-primary/30', external: false },
               { href: '/books', icon: 'fa-book-open', label: 'Books', bg: 'bg-amber-600 text-white shadow-amber-600/30', external: false },
               { href: '/courses', icon: 'fa-graduation-cap', label: 'Courses', bg: 'bg-emerald-600 text-white shadow-emerald-600/30', external: false },
-              { href: '/resources', icon: 'fa-toolbox', label: 'Resources', bg: 'bg-indigo-600 text-white shadow-indigo-600/30', external: false },
+              { href: '/toolkit', icon: 'fa-toolbox', label: 'Campus Toolkit', bg: 'bg-indigo-600 text-white shadow-indigo-600/30', external: false },
+              { href: '/resources', icon: 'fa-folder-open', label: 'Resource Centre', bg: 'bg-slate-700 text-white shadow-slate-700/30', external: false },
               { href: '/news', icon: 'fa-newspaper', label: 'News & Updates', bg: 'bg-teal-600 text-white shadow-teal-600/30', external: false },
               { href: '/shop', icon: 'fa-bag-shopping', label: 'Shop', bg: 'bg-orange-600 text-white shadow-orange-600/30', external: false },
               { href: 'https://whatsapp.com/channel/0029Vb75uej0wajzyNM1hN2k', icon: 'fa-whatsapp', label: 'WhatsApp Channel', bg: 'bg-green-600 text-white shadow-green-600/30', external: true, buzz: true },
@@ -152,7 +211,7 @@ export default function Hero() {
               { href: '/become-a-provider', icon: 'fa-user-plus', label: 'Become a Provider', bg: 'bg-blue-600 text-white shadow-blue-600/30', external: false },
               { href: '/provider-login', icon: 'fa-right-to-bracket', label: 'Provider Login', bg: 'bg-rose-600 text-white shadow-rose-600/30', external: false },
             ].map((item, index) => (
-              <div key={index} className="relative group flex items-center justify-center">
+              <div key={index} className="relative group flex items-center justify-center min-w-0">
                 {/* Sliding Tooltip Label on Hover (Desktop only) */}
                 <span className="hidden lg:block absolute bottom-full mb-2 px-3 py-1 rounded-xl bg-ink text-white text-[11px] font-medium tracking-wide opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 pointer-events-none whitespace-nowrap shadow-xl z-50">
                   {item.label}
@@ -162,16 +221,18 @@ export default function Hero() {
                 {item.external ? (
                   <a 
                     href={item.href} 
+                    aria-label={item.label}
                     target="_blank" 
                     rel="noopener noreferrer" 
-                    className={`w-10 h-10 lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl flex items-center justify-center text-xs lg:text-lg shadow-md lg:shadow-lg transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 ${item.bg} ${item.buzz ? 'animate-buzz' : ''}`}
+                    className={`w-full max-w-[40px] aspect-square lg:max-w-none lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl flex items-center justify-center text-xs lg:text-lg shadow-md lg:shadow-lg transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 ${item.bg} ${item.buzz ? 'animate-buzz' : ''}`}
                   >
                     {item.customSvg ? item.customSvg : <i className={`fab ${item.icon}`}></i>}
                   </a>
                 ) : (
                   <Link 
                     href={item.href} 
-                    className={`w-10 h-10 lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl flex items-center justify-center text-xs lg:text-lg shadow-md lg:shadow-lg transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 ${item.bg}`}
+                    aria-label={item.label}
+                    className={`w-full max-w-[40px] aspect-square lg:max-w-none lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl flex items-center justify-center text-xs lg:text-lg shadow-md lg:shadow-lg transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 ${item.bg}`}
                   >
                     <i className={`fas ${item.icon}`}></i>
                   </Link>
@@ -226,43 +287,27 @@ export default function Hero() {
           </h1>
 
           <div className="mt-14 grid lg:grid-cols-12 gap-10 items-end pointer-events-auto">
-            <div className="lg:col-span-7 reveal visible">
-              <p className="text-xl md:text-2xl text-ink/70 leading-relaxed mb-6 font-light">
+            <div
+              ref={copyRef}
+              data-copy-visible={copyVisible}
+              className="lg:col-span-7 foc-hero-copy"
+            >
+              <p className="foc-hero-fly-in text-xl md:text-2xl text-ink/70 leading-relaxed mb-6 font-light" style={{ animationDelay: '0ms' }}>
                 Every day, people search.
               </p>
               <div className="grid sm:grid-cols-2 gap-x-8 gap-y-2 text-base md:text-lg text-muted leading-relaxed">
-                <p>Some search for <span className="text-ink">knowledge</span>.</p>
-                <p>Some search for <span className="text-ink">trusted professionals</span>.</p>
-                <p>Some search for <span className="text-ink">clients</span>.</p>
-                <p>Some search for <span className="text-ink">books</span>.</p>
-                <p>Some search for <span className="text-ink">courses</span>.</p>
-                <p>Some search for <span className="text-ink">better opportunities</span>.</p>
-                <p>Some search for <span className="text-ink">answers</span>.</p>
-                <p>Some search for <span className="text-ink">growth</span>.</p>
+                <p className="foc-hero-fly-in" style={{ animationDelay: '180ms' }}>Some search for <span className="text-ink">knowledge</span>.</p>
+                <p className="foc-hero-fly-in" style={{ animationDelay: '360ms' }}>Some search for <span className="text-ink">trusted professionals</span>.</p>
+                <p className="foc-hero-fly-in" style={{ animationDelay: '540ms' }}>Some search for <span className="text-ink">clients</span>.</p>
+                <p className="foc-hero-fly-in" style={{ animationDelay: '720ms' }}>Some search for <span className="text-ink">books</span>.</p>
+                <p className="foc-hero-fly-in" style={{ animationDelay: '900ms' }}>Some search for <span className="text-ink">courses</span>.</p>
+                <p className="foc-hero-fly-in" style={{ animationDelay: '1080ms' }}>Some search for <span className="text-ink">better opportunities</span>.</p>
+                <p className="foc-hero-fly-in" style={{ animationDelay: '1260ms' }}>Some search for <span className="text-ink">answers</span>.</p>
+                <p className="foc-hero-fly-in" style={{ animationDelay: '1440ms' }}>Some search for <span className="text-ink">growth</span>.</p>
               </div>
-              <p className="mt-8 text-lg text-ink/80 leading-relaxed max-w-2xl">
+              <p className="foc-hero-fly-in mt-8 text-lg text-ink/80 leading-relaxed max-w-2xl" style={{ animationDelay: '1620ms' }}>
                 FindOneCampus exists because we believe the world itself is one giant campus where everyone is learning, building, creating, hiring, serving, teaching and growing.
               </p>
-            </div>
-
-            <div className="lg:col-span-5 reveal visible flex flex-col gap-4 lg:items-end">
-              <Link href="/providers" className="btn-primary">
-                <span>Explore Providers</span>
-                <i className="fas fa-arrow-right text-xs"></i>
-              </Link>
-              <Link href="/books" className="btn-secondary">
-                <i className="fas fa-book text-xs"></i>
-                <span>Browse Books</span>
-              </Link>
-
-              {/* SMM BUTTON - Linked to dedicated page */}
-              <Link 
-                href="/social-growth"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full font-bold text-sm text-white bg-gradient-to-r from-accent to-primary shadow-lg transition-all duration-300 hover:-translate-y-0.5 animate-glow-pulse"
-              >
-                <i className="fas fa-rocket animate-buzz"></i> 
-                <span>Boost Social Media Followers</span>
-              </Link>
             </div>
           </div>
         </div>

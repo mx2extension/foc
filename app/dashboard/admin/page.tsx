@@ -1,187 +1,460 @@
 'use client'
-import { useState, useEffect } from 'react'
-import { supabase } from '@/lib/supabase/client'
+
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 
+import {
+  adminRequest,
+  adminLogout,
+} from '@/lib/admin-client'
+
+type Group = 'all' | 'people' | 'content' | 'shop'
+
 const ADMIN_SECTIONS = [
-  { title: 'Manage Providers', desc: 'Approve, reject, edit & feature providers.', href: '/dashboard/admin/providers', icon: 'fas fa-users', color: 'text-primary', group: 'people' },
-  { title: 'Verifications', desc: 'Review paid verification requests.', href: '/dashboard/admin/verifications', icon: 'fas fa-badge-check', color: 'text-accent', group: 'people' },
-  { title: 'Messages', desc: 'View contact form submissions.', href: '/dashboard/admin/messages', icon: 'fas fa-inbox', color: 'text-accent', group: 'people' },
-  { title: 'Newsletter', desc: 'Manage email subscribers.', href: '/dashboard/admin/newsletter', icon: 'fas fa-envelope-open-text', color: 'text-ink', group: 'people' },
-
-  { title: 'Manage Books', desc: 'Add, edit, or remove bookstore titles.', href: '/dashboard/admin/books', icon: 'fas fa-book', color: 'text-ink', group: 'content' },
-  { title: 'Manage Courses', desc: 'Oversee course listings & pricing.', href: '/dashboard/admin/courses', icon: 'fas fa-graduation-cap', color: 'text-primary', group: 'content' },
-  { title: 'Pro Books Library', desc: 'Upload PDFs for Pro Members.', href: '/dashboard/admin/pro-books', icon: 'fas fa-book-bookmark', color: 'text-accent', group: 'content' },
-  { title: 'Manage Resources', desc: 'Add free or paid downloadable resources.', href: '/dashboard/admin/resources', icon: 'fas fa-toolbox', color: 'text-ink', group: 'content' },
-  { title: 'News & Updates', desc: 'Publish campus articles and updates.', href: '/dashboard/admin/news', icon: 'fas fa-newspaper', color: 'text-primary', group: 'content' },
-  { title: 'Manage Downloads', desc: 'Update book download links.', href: '/dashboard/admin/downloads', icon: 'fas fa-download', color: 'text-accent', group: 'content' },
-
-  { title: 'View Payments', desc: 'Track Paystack & Flutterwave logs.', href: '/dashboard/admin/payments', icon: 'fas fa-credit-card', color: 'text-primary', group: 'shop' },
-  { title: 'Our Products', desc: 'Upload and manage shop inventory.', href: '/dashboard/admin/foc-products', icon: 'fas fa-shopping-bag', color: 'text-primary', group: 'shop' },
-  { title: 'Shop Orders', desc: 'View guest orders & track delivery.', href: '/dashboard/admin/shop-orders', icon: 'fas fa-truck-fast', color: 'text-accent', group: 'shop' },
-  { title: 'Shop Adverts', desc: 'Manage banner ads & monetization.', href: '/dashboard/admin/shop-ads', icon: 'fas fa-rectangle-ad', color: 'text-ink', group: 'shop' },
+  {
+    title: 'Manage Providers',
+    desc: 'Approve, edit and feature service providers.',
+    href: '/dashboard/admin/providers',
+    icon: 'fa-users',
+    group: 'people',
+  },
+  {
+    title: 'Verifications',
+    desc: 'Review paid verification requests.',
+    href: '/dashboard/admin/verifications',
+    icon: 'fa-user-check',
+    group: 'people',
+  },
+  {
+    title: 'Messages',
+    desc: 'View contact form submissions.',
+    href: '/dashboard/admin/messages',
+    icon: 'fa-inbox',
+    group: 'people',
+  },
+  {
+    title: 'Newsletter',
+    desc: 'Manage email subscribers.',
+    href: '/dashboard/admin/newsletter',
+    icon: 'fa-envelope-open-text',
+    group: 'people',
+  },
+  {
+    title: 'Manage Books',
+    desc: 'Publish and manage bookstore titles.',
+    href: '/dashboard/admin/books',
+    icon: 'fa-book',
+    group: 'content',
+  },
+  {
+    title: 'Manage Courses',
+    desc: 'Manage courses, materials and pricing.',
+    href: '/dashboard/admin/courses',
+    icon: 'fa-graduation-cap',
+    group: 'content',
+  },
+  {
+    title: 'Pro Books Library',
+    desc: 'Manage PDFs for Pro members.',
+    href: '/dashboard/admin/pro-books',
+    icon: 'fa-book-bookmark',
+    group: 'content',
+  },
+  {
+    title: 'Manage Resources',
+    desc: 'Manage downloadable resources.',
+    href: '/dashboard/admin/resources',
+    icon: 'fa-toolbox',
+    group: 'content',
+  },
+  {
+    title: 'News & Updates',
+    desc: 'Publish articles and campus updates.',
+    href: '/dashboard/admin/news',
+    icon: 'fa-newspaper',
+    group: 'content',
+  },
+  {
+    title: 'Manage Downloads',
+    desc: 'Manage book download links.',
+    href: '/dashboard/admin/downloads',
+    icon: 'fa-download',
+    group: 'content',
+  },
+  {
+    title: 'Podcasts',
+    desc: 'Publish and manage campus podcasts.',
+    href: '/dashboard/admin/podcasts',
+    icon: 'fa-podcast',
+    group: 'content',
+  },
+  {
+    title: 'View Payments',
+    desc: 'Review existing payment records.',
+    href: '/dashboard/admin/payments',
+    icon: 'fa-credit-card',
+    group: 'shop',
+  },
+  {
+    title: 'Book Orders',
+    desc: 'Review customer purchases and book orders.',
+    href: '/dashboard/admin/book-orders',
+    icon: 'fa-book-open',
+    group: 'shop',
+  },
+  {
+    title: 'Course Orders',
+    desc: 'Review course purchases and enrolments.',
+    href: '/dashboard/admin/course-orders',
+    icon: 'fa-graduation-cap',
+    group: 'shop',
+  },
+  {
+    title: 'Our Products',
+    desc: 'Manage shop inventory.',
+    href: '/dashboard/admin/foc-products',
+    icon: 'fa-bag-shopping',
+    group: 'shop',
+  },
+  {
+    title: 'Shop Orders',
+    desc: 'Manage orders and deliveries.',
+    href: '/dashboard/admin/shop-orders',
+    icon: 'fa-truck-fast',
+    group: 'shop',
+  },
+  {
+    title: 'Shop Adverts',
+    desc: 'Manage advertisements and banners.',
+    href: '/dashboard/admin/shop-ads',
+    icon: 'fa-rectangle-ad',
+    group: 'shop',
+  },
+  {
+    title: 'SMM Orders',
+    desc: 'Manage social media growth orders.',
+    href: '/dashboard/admin/smm-orders',
+    icon: 'fa-rocket',
+    group: 'shop',
+  },
 ]
 
+interface Stats {
+  activeProviders: number
+  pendingProviders: number
+  pendingVerifications: number
+  legacyRevenue: number
+  bookRevenue: number
+  courseRevenue: number
+  bookOrders: number
+  courseOrders: number
+}
+
+const tabs: { id: Group; label: string }[] = [
+  { id: 'all', label: 'All Modules' },
+  { id: 'people', label: 'People & Inbox' },
+  { id: 'content', label: 'Content & Library' },
+  { id: 'shop', label: 'Sales & Payments' },
+]
+
+function money(value: number) {
+  return `₦${Number(value || 0).toLocaleString('en-NG')}`
+}
+
 export default function AdminDashboard() {
-  const [stats, setStats] = useState({
-    pendingProviders: 0,
-    pendingVerifications: 0,
-    totalRevenue: 0,
-    activeProviders: 0
-  })
-  const [activeTab, setActiveTab] = useState<'all' | 'people' | 'content' | 'shop'>('all')
-  const [searchQuery, setSearchQuery] = useState('')
   const router = useRouter()
 
+  const [stats, setStats] = useState<Stats | null>(null)
+  const [error, setError] = useState('')
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [activeTab, setActiveTab] = useState<Group>('all')
+  const [searchQuery, setSearchQuery] = useState('')
+
   useEffect(() => {
-    const fetchStats = async () => {
-      const { data: providersData } = await supabase.from('providers').select('*')
-      
-      const pendingProviders = providersData?.filter(p => !p.is_approved).length || 0
-      const pendingVerifications = providersData?.filter(p => p.verification_status === 'pending_verification_review').length || 0
-      const activeProviders = providersData?.filter(p => p.is_approved).length || 0
+    let active = true
 
-      const { data: paymentsData } = await supabase
-        .from('payments')
-        .select('amount')
-        .eq('status', 'success')
-      
-      const calculatedRevenue = paymentsData?.reduce((sum: number, payment: any) => sum + payment.amount, 0) || 0
-
-      setStats({
-        pendingProviders,
-        pendingVerifications,
-        activeProviders,
-        totalRevenue: calculatedRevenue
+    adminRequest<{ stats: Stats }>('overview')
+      .then((data) => {
+        if (active) setStats(data.stats)
       })
+      .catch((err) => {
+        if (active) setError(err.message)
+      })
+
+    return () => {
+      active = false
     }
-    fetchStats()
   }, [])
 
-  const handleLogout = () => {
-    localStorage.removeItem('foc_admin')
-    router.push('/admin-login')
+  async function handleLogout() {
+    setLoggingOut(true)
+
+    try {
+      await adminLogout()
+      router.replace('/admin-login')
+    } catch {
+      setError('Unable to log out. Please try again.')
+    } finally {
+      setLoggingOut(false)
+    }
   }
 
-  const filteredSections = ADMIN_SECTIONS.filter(item => {
-    const matchesTab = activeTab === 'all' || item.group === activeTab
-    const matchesSearch = item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          item.desc.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredSections = ADMIN_SECTIONS.filter((item) => {
+    const matchesTab =
+      activeTab === 'all' || item.group === activeTab
+
+    const query = searchQuery.toLowerCase().trim()
+
+    const matchesSearch =
+      item.title.toLowerCase().includes(query) ||
+      item.desc.toLowerCase().includes(query)
+
     return matchesTab && matchesSearch
   })
 
+  const digitalRevenue =
+    Number(stats?.bookRevenue || 0) +
+    Number(stats?.courseRevenue || 0)
+
   return (
-    <div className="max-w-7xl mx-auto pt-20 pb-28 sm:py-32 px-3 sm:px-6 lg:px-10">
-      
-      {/* Floating Modern Header Bar */}
-      <div className="sticky top-16 sm:top-20 z-20 mb-8 backdrop-blur-xl bg-white/70 border border-black/5 shadow-sm rounded-2xl p-3 sm:px-6 sm:py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse"></span>
-            <span className="font-semibold text-xs sm:text-sm tracking-tight text-ink">Admin Control Center</span>
-          </div>
-          <button onClick={handleLogout} className="sm:hidden text-xs text-red-600 font-medium px-2.5 py-1 bg-red-50 rounded-lg">
-            Logout
-          </button>
+    <main className="max-w-7xl mx-auto pt-20 pb-28 sm:py-32 px-4 sm:px-6 lg:px-10">
+
+      {/* Dashboard toolbar */}
+
+      <div
+        className="sticky top-16 sm:top-20 z-20 mb-8 rounded-2xl border p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 backdrop-blur-xl"
+        style={{
+          background: 'var(--surface)',
+          borderColor: 'var(--border)',
+        }}
+      >
+        <div className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-primary" />
+
+          <span className="font-semibold text-sm text-ink">
+            Admin Control Center
+          </span>
         </div>
 
-        {/* Quick Search Input inside Floating Bar */}
-        <div className="w-full sm:w-72 relative">
-          <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-xs"></i>
+        <button
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="text-xs font-medium text-red-500 flex items-center gap-2 sm:order-3 disabled:opacity-50"
+        >
+          <i className="fas fa-right-from-bracket" />
+          {loggingOut ? 'Signing out...' : 'Log out'}
+        </button>
+
+        <div className="relative w-full sm:w-72">
+          <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-muted text-xs" />
+
           <input
-            type="text"
-            placeholder="Quick search tools..."
+            type="search"
+            aria-label="Search admin modules"
+            placeholder="Find an admin tool..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-black/[0.03] border border-black/5 rounded-xl pl-8 pr-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:bg-white focus:border-primary/40 transition"
+            className="form-input !py-2 !pl-9 text-sm"
           />
         </div>
-
-        <button onClick={handleLogout} className="hidden sm:flex items-center gap-2 text-xs font-medium text-red-600 hover:bg-red-50 px-3 py-2 rounded-xl transition">
-          <i className="fas fa-right-from-bracket"></i>
-          <span>Log Out</span>
-        </button>
       </div>
 
-      {/* Main Title Banner */}
-      <div className="mb-8">
-        <h1 className="serif text-3xl sm:text-6xl mb-1 sm:mb-2" style={{ letterSpacing: '-0.02em' }}>
-          Ecosystem <span className="serif-italic gradient-text">Overview.</span>
+      {/* Title */}
+
+      <header className="mb-8">
+        <h1 className="serif text-4xl sm:text-6xl mb-2">
+          Ecosystem{' '}
+          <span className="serif-italic gradient-text">
+            Overview.
+          </span>
         </h1>
-        <p className="text-xs sm:text-base text-muted">Monitor key campus metrics and manage your platform modules instantly.</p>
-      </div>
 
-      {/* Stats Grid: Compact 2x2 on Mobile, 4 columns on Desktop */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 mb-8">
-        <div className="bg-white border border-black/5 rounded-2xl p-4 sm:p-6 shadow-sm hover:shadow-md transition">
-          <div className="text-[10px] sm:text-xs text-muted uppercase tracking-wider mb-1">Active Providers</div>
-          <div className="serif text-2xl sm:text-4xl text-ink">{stats.activeProviders}</div>
-        </div>
-        <div className="bg-white border border-black/5 rounded-2xl p-4 sm:p-6 shadow-sm hover:shadow-md transition">
-          <div className="text-[10px] sm:text-xs text-muted uppercase tracking-wider mb-1">Pending Approvals</div>
-          <div className="serif text-2xl sm:text-4xl text-accent">{stats.pendingProviders}</div>
-        </div>
-        <div className="bg-white border border-black/5 rounded-2xl p-4 sm:p-6 shadow-sm hover:shadow-md transition">
-          <div className="text-[10px] sm:text-xs text-muted uppercase tracking-wider mb-1">Verifications</div>
-          <div className="serif text-2xl sm:text-4xl text-primary">{stats.pendingVerifications}</div>
-        </div>
-        <div className="bg-white border border-black/5 rounded-2xl p-4 sm:p-6 shadow-sm hover:shadow-md transition">
-          <div className="text-[10px] sm:text-xs text-muted uppercase tracking-wider mb-1">Total Revenue</div>
-          <div className="serif text-2xl sm:text-4xl text-green-600 truncate">₦{stats.totalRevenue.toLocaleString()}</div>
-        </div>
-      </div>
+        <p className="text-sm text-muted">
+          Manage and monitor the FindOneCampus platform.
+        </p>
+      </header>
 
-      {/* Category Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-6 no-scrollbar">
+      {error && (
+        <div
+          role="alert"
+          className="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-red-500 text-sm"
+        >
+          {error}
+        </div>
+      )}
+
+      {/* Overview statistics */}
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 mb-5">
+
         {[
-          { id: 'all', label: 'All Modules (14)' },
-          { id: 'people', label: 'Users & Inbox' },
-          { id: 'content', label: 'Content & Library' },
-          { id: 'shop', label: 'Shop & Payments' },
-        ].map((tab) => (
+          {
+            label: 'Active Providers',
+            value: stats?.activeProviders,
+            color: 'text-ink',
+          },
+          {
+            label: 'Pending Approvals',
+            value: stats?.pendingProviders,
+            color: 'text-accent',
+          },
+          {
+            label: 'Verifications',
+            value: stats?.pendingVerifications,
+            color: 'text-primary',
+          },
+          {
+            label: 'Digital Sales',
+            value: stats ? money(digitalRevenue) : undefined,
+            color: 'text-emerald-500',
+          },
+        ].map((item) => (
+          <div key={item.label} className="premium-card p-4 sm:p-6">
+            <p className="text-xs text-muted mb-2">
+              {item.label}
+            </p>
+
+            <div className={`serif text-2xl sm:text-4xl break-words ${item.color}`}>
+              {item.value ?? '—'}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Sales overview */}
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 mb-10">
+
+        <Link
+          href="/dashboard/admin/book-orders"
+          className="premium-card p-5 flex items-center justify-between gap-2 hover:border-primary/40 transition"
+        >
+          <div>
+            <p className="text-xs text-muted mb-2">
+              Book Sales
+            </p>
+
+            <p className="serif text-2xl">
+              {stats ? money(stats.bookRevenue) : '—'}
+            </p>
+
+            <p className="text-xs text-muted mt-1">
+              {stats?.bookOrders ?? '—'} paid orders
+            </p>
+          </div>
+
+          <i className="fas fa-book text-primary text-xl" />
+        </Link>
+
+        <Link
+          href="/dashboard/admin/course-orders"
+          className="premium-card p-5 flex items-center justify-between gap-2 hover:border-primary/40 transition"
+        >
+          <div>
+            <p className="text-xs text-muted mb-2">
+              Course Sales
+            </p>
+
+            <p className="serif text-2xl">
+              {stats ? money(stats.courseRevenue) : '—'}
+            </p>
+
+            <p className="text-xs text-muted mt-1">
+              {stats?.courseOrders ?? '—'} paid orders
+            </p>
+          </div>
+
+          <i className="fas fa-graduation-cap text-primary text-xl" />
+        </Link>
+
+        <Link
+          href="/dashboard/admin/payments"
+          className="premium-card p-5 flex items-center justify-between gap-2 hover:border-primary/40 transition"
+        >
+          <div>
+            <p className="text-xs text-muted mb-2">
+              Existing Payment Records
+            </p>
+
+            <p className="serif text-2xl">
+              {stats ? Number(stats.legacyRevenue).toLocaleString() : '—'}
+            </p>
+
+            <p className="text-xs text-muted mt-1">
+              Separate from digital orders
+            </p>
+          </div>
+
+          <i className="fas fa-wallet text-primary text-xl" />
+        </Link>
+
+      </div>
+
+      {/* Category tabs */}
+
+      <div className="flex gap-2 overflow-x-auto pb-3 mb-6 no-scrollbar">
+        {tabs.map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
-            className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5 ${
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-4 py-2.5 rounded-xl whitespace-nowrap text-xs sm:text-sm font-medium transition ${
               activeTab === tab.id
-                ? 'bg-ink text-white shadow-sm'
-                : 'bg-white border border-black/5 text-muted hover:text-ink hover:bg-gray-50'
+                ? 'bg-primary text-white'
+                : 'bg-paper text-muted border border-[var(--border)]'
             }`}
           >
             {tab.label}
+
+            {tab.id === 'all' && (
+              <span className="ml-1">
+                ({ADMIN_SECTIONS.length})
+              </span>
+            )}
           </button>
         ))}
       </div>
 
-      {/* Modern Grid Cards */}
+      {/* Admin modules */}
+
       {filteredSections.length === 0 ? (
-        <div className="text-center py-16 bg-white border border-black/5 rounded-2xl text-muted text-xs sm:text-sm">
-          No admin modules match your search.
+        <div className="premium-card py-16 text-center text-sm text-muted">
+          No modules match your search.
         </div>
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
+
           {filteredSections.map((item) => (
             <Link
-              key={item.href}
               href={item.href}
-              className="bg-white border border-black/5 rounded-2xl p-4 sm:p-7 hover:border-primary/40 hover:shadow-lg hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between group"
+              key={item.href}
+              className="premium-card p-4 sm:p-7 flex flex-col justify-between group hover:border-primary/30 transition"
             >
               <div>
-                <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl bg-gray-50 flex items-center justify-center mb-3 sm:mb-5 group-hover:bg-primary/10 transition">
-                  <i className={`${item.icon} text-sm sm:text-xl ${item.color}`}></i>
+                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
+                  <i className={`fas ${item.icon} text-primary sm:text-xl`} />
                 </div>
-                <h3 className="serif text-base sm:text-xl mb-1 group-hover:text-primary transition">{item.title}</h3>
-                <p className="text-[11px] sm:text-xs text-muted line-clamp-2 leading-relaxed">{item.desc}</p>
+
+                <h2 className="serif text-lg sm:text-2xl mb-1 group-hover:text-primary transition">
+                  {item.title}
+                </h2>
+
+                <p className="text-xs sm:text-sm text-muted leading-relaxed">
+                  {item.desc}
+                </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-black/[0.03] flex items-center justify-between text-[10px] sm:text-xs font-medium text-muted group-hover:text-ink">
-                <span>Access module</span>
-                <i className="fas fa-arrow-right text-[10px] group-hover:translate-x-1 transition-transform"></i>
+
+              <div className="mt-5 pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-muted">
+                <span>Open module</span>
+
+                <i className="fas fa-arrow-right group-hover:translate-x-1 transition" />
               </div>
             </Link>
           ))}
+
         </div>
       )}
-    </div>
+
+    </main>
   )
 }

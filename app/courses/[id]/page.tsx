@@ -1,150 +1,444 @@
-// app/courses/[id]/page.tsx
 'use client'
-import { useState, useEffect } from 'react'
-import { supabase } from '@/lib/supabase/client'
-import { generateReference } from '@/lib/paystack'
-import Link from 'next/link'
-import { useParams } from 'next/navigation'
-import dynamic from 'next/dynamic'
 
-// Dynamically load the universal PDF Modal
-const PdfModal = dynamic(() => import('@/components/PdfModal'), { ssr: false })
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+
+import {
+  useParams,
+  useRouter,
+} from 'next/navigation'
+
+import { supabase } from '@/lib/supabase/client'
+
+import {
+  COURSE_FIELDS,
+  addCourseToCart,
+  coursePrice,
+  difficultyStyle,
+  useCourseCart,
+} from '@/lib/course-cart'
+
+import type { Course } from '@/lib/course-cart'
+
+type CourseDetails = Course & {
+  about: string | null
+}
 
 export default function AboutCoursePage() {
-  const params = useParams()
-  const courseId = params?.id as string
-  
-  const [course, setCourse] = useState<any>(null)
-  const [reader, setReader] = useState<any>(null)
-  const [isEnrolled, setIsEnrolled] = useState(false)
+  const params = useParams<{ id: string }>()
+  const courseId = params?.id
+
+  const router = useRouter()
+  const { ids } = useCourseCart()
+
+  const [course, setCourse] =
+    useState<CourseDetails | null>(null)
+
   const [loading, setLoading] = useState(true)
-  const [toast, setToast] = useState<string | null>(null)
-  const [paying, setPaying] = useState(false)
-  const [isPdfOpen, setIsPdfOpen] = useState(false) // State for course PDF materials
+  const [error, setError] = useState(false)
+  const [notice, setNotice] = useState('')
 
-  useEffect(() => { const r = localStorage.getItem('foc_reader'); if (r) try { setReader(JSON.parse(r)) } catch (e) {} }, [])
-  useEffect(() => { if (!courseId) return; const f = async () => { const { data } = await supabase.from('courses').select('*').eq('id', courseId).single(); setCourse(data); setLoading(false) }; f() }, [courseId])
-  useEffect(() => { if (!reader || !course) return; const c = async () => { const { data } = await supabase.from('course_enrollments').select('id').eq('reader_email', reader.email.toLowerCase()).eq('course_id', course.id); if (data && data.length > 0) setIsEnrolled(true) }; c() }, [reader, course])
+  useEffect(() => {
+    if (!courseId) return
 
-  const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(null), 4000) }
+    let active = true
 
-  const handleBuy = async () => {
-    if (!reader) { showToast('Please log in first.'); window.location.href = `/login?redirect=/courses/${course.id}`; return }
-    const flwKey = process.env.NEXT_PUBLIC_FLW_PUBLIC_KEY
-    if (!flwKey || !(window as any).FlutterwaveCheckout) {
-      window.dispatchEvent(new CustomEvent('show-fallback-payment', { detail: { amount: course.price.toLocaleString(), description: `${course.title} (Course)` }}))
-      return
+    async function fetchCourse() {
+      setLoading(true)
+      setError(false)
+      setCourse(null)
+
+      try {
+        const { data, error } = await supabase
+          .from('courses')
+          .select(COURSE_FIELDS + ',about')
+          .eq('id', courseId)
+          .maybeSingle()
+
+        if (error) throw error
+
+        if (active) {
+          const row =
+            data as unknown as CourseDetails | null
+
+          setCourse(
+            row
+              ? { ...row, id: String(row.id) }
+              : null
+          )
+        }
+      } catch (error) {
+        console.error('Course details:', error)
+
+        if (active) setError(true)
+      } finally {
+        if (active) setLoading(false)
+      }
     }
-    setPaying(true)
-    const reference = generateReference('COURSE')
-    const buyerEmail = reader.email.toLowerCase()
-    await supabase.from('payments').insert({ amount: course.price, status: 'pending', reference, item_type: 'course', item_id: course.id, email: buyerEmail })
+
+    void fetchCourse()
+
+    return () => {
+      active = false
+    }
+  }, [courseId])
+
+  function add(checkout = false) {
+    if (!course) return
+
     try {
-      (window as any).FlutterwaveCheckout({
-        public_key: flwKey,
-        tx_ref: reference,
-        amount: course.price,
-        currency: 'NGN',
-        payment_options: 'card, banktransfer, ussd',
-        customer: { email: buyerEmail },
-        callback: function(data: any) {
-          if (data.status === 'successful' || data.status === 'completed') {
-            const vp = async () => {
-              await supabase.from('payments').update({ status: 'success' }).eq('reference', reference)
-              await supabase.from('course_enrollments').insert({ reader_email: buyerEmail, course_id: course.id, reference: reference })
-              setIsEnrolled(true); showToast('Enrollment successful!')
-            }; vp()
-          }
-        },
-        onclose: function() { setPaying(false) }
-      })
-    } catch (error) { showToast('Error initiating payment.'); setPaying(false) }
+      addCourseToCart(course.id)
+
+      setNotice('Course added to your cart.')
+
+      if (checkout) {
+        router.push('/courses/cart')
+      }
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : 'Unable to update your cart.'
+      )
+    }
   }
 
-  const getEmbedUrl = (url: string) => {
-    if (!url) return ''
-    const yt = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/))([\w-]{11})/)
-    if (yt) return `https://www.youtube.com/embed/${yt[1]}?rel=0&modestbranding=1&showinfo=0`
-    return url
+  async function share() {
+    try {
+      await navigator.clipboard.writeText(
+        window.location.href
+      )
+
+      setNotice('Course link copied.')
+    } catch {
+      setNotice(
+        'Copy the address from your browser.'
+      )
+    }
   }
 
-  if (loading) return <div className="py-32 text-center text-muted">Loading course...</div>
-  if (!course) return <div className="py-32 text-center text-muted">Course not found.</div>
+  if (loading) {
+    return (
+      <div
+        className="py-32 text-center text-muted"
+        role="status"
+      >
+        Loading course…
+      </div>
+    )
+  }
 
-  const shareUrl = typeof window !== 'undefined' ? window.location.href : ''
-  const shareText = `Check out "${course.title}" by ${course.instructor} on FindOneCampus!`
+  if (error || !course) {
+    return (
+      <div className="py-32 text-center text-muted">
+
+        <p>
+          {error
+            ? 'Unable to load this course.'
+            : 'Course not found.'}
+        </p>
+
+        <Link
+          href="/courses"
+          className="inline-block mt-5 text-primary underline"
+        >
+          Back to courses
+        </Link>
+
+      </div>
+    )
+  }
+
+  const inCart = ids.includes(course.id)
+
+  const free =
+    course.price != null &&
+    Number(course.price) === 0
 
   return (
-    <div className="relative overflow-hidden py-32 px-6 lg:px-10">
-      
-      {/* --- UNIVERSAL PDF MODAL --- */}
-      {/* If you add a 'pdf_url' to your course database, this will open it perfectly on mobile */}
-      {isPdfOpen && (
-        <PdfModal 
-          url={course.pdf_url} 
-          title={`${course.title} - Materials`} 
-          onClose={() => setIsPdfOpen(false)} 
-        />
-      )}
+    <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-12 sm:pt-20 lg:pt-32 pb-20">
 
-      {toast && (
-        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[100] animate-[slideUp_0.3s_ease]">
-          <div className="flex items-center gap-3 px-6 py-4 rounded-full shadow-2xl text-white text-sm font-medium bg-green-600"><i className="fas fa-check-circle text-lg"></i><span>{toast}</span></div>
-        </div>
-      )}
-      <div className="max-w-5xl mx-auto">
-        <Link href="/courses" className="mb-12 inline-flex items-center gap-2 text-sm text-muted hover:text-primary transition"><i className="fas fa-arrow-left text-xs"></i> Back to Courses</Link>
-        <div className="grid md:grid-cols-3 gap-12">
-          <div className="md:col-span-1">
-            <div className="premium-card p-8 sticky top-32">
-              <div className="section-label mb-4">Course Details</div>
-              <h1 className="serif text-3xl mb-3" style={{ lineHeight: 1, letterSpacing: '-0.02em' }}>{course.title}</h1>
-              <p className="text-primary font-medium mb-6">by {course.instructor}</p>
-              <div className="space-y-3 text-sm border-y border-black/5 py-6 mb-6">
-                <div className="flex justify-between"><span className="text-muted">Difficulty:</span> <span className="font-medium">{course.difficulty}</span></div>
-                <div className="flex justify-between"><span className="text-muted">Duration:</span> <span className="font-medium">{course.duration}</span></div>
-                <div className="flex justify-between"><span className="text-muted">Lessons:</span> <span className="font-medium">{course.lessons}</span></div>
-              </div>
-              <div className="flex items-center gap-4 mb-8">
-                {course.price === 0 ? (<span className="px-4 py-2 rounded-full bg-green-100 text-green-800 font-bold text-sm">Free</span>) : (<span className="px-4 py-2 rounded-full bg-primary/10 text-primary font-bold text-sm">₦{course.price.toLocaleString()}</span>)}
-              </div>
-              {isEnrolled || course.price === 0 ? (
-                <div className="bg-green-50 text-green-800 p-4 rounded-xl text-sm font-medium text-center"><i className="fas fa-check-circle mr-2"></i> You are enrolled</div>
-              ) : (
-                <button onClick={handleBuy} disabled={paying} className="btn-primary w-full justify-center !py-4 text-sm disabled:opacity-50">{paying ? 'Processing...' : <><i className="fas fa-cart-shopping"></i> Enroll Now</>}</button>
-              )}
-            </div>
-          </div>
-          <div className="md:col-span-2">
-            {(isEnrolled || course.price === 0) && course.video_url ? (
-              <div className="aspect-video w-full rounded-2xl overflow-hidden shadow-2xl mb-10 bg-ink"><iframe className="w-full h-full" src={getEmbedUrl(course.video_url)} title={course.title} frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen></iframe></div>
-            ) : (
-              <div className="aspect-video w-full rounded-2xl overflow-hidden shadow-2xl mb-10 bg-neutral-800 flex flex-col items-center justify-center text-white p-8 text-center"><i className="fas fa-lock text-4xl mb-4 text-primary"></i><h3 className="serif text-2xl mb-2">Premium Content</h3><p className="text-white/70 text-sm max-w-md">Enroll in this course to unlock the video lessons and full curriculum.</p></div>
-            )}
-            
-            {/* Example button: If the course has a PDF, users can click this to open the PdfModal */}
-            {(isEnrolled || course.price === 0) && course.pdf_url && (
-              <button onClick={() => setIsPdfOpen(true)} className="btn-primary mb-10 !py-3 !px-6 text-sm">
-                <i className="fas fa-file-pdf"></i> View Course PDF
-              </button>
-            )}
+      {/* NAVIGATION */}
 
-            <p className="text-lg text-muted leading-relaxed mb-8 font-light">{course.description}</p>
-            {course.about && (<div className="premium-card p-8 mb-10"><h2 className="serif text-2xl mb-4">About this Course</h2><div className="prose prose-lg max-w-none text-ink/80 leading-relaxed space-y-4">{course.about.split('\n').map((p: string, i: number) => <p key={i}>{p}</p>)}</div></div>)}
-            <div className="border-t border-black/5 pt-8">
-              <h3 className="text-sm font-semibold text-ink/80 mb-4">Share this course</h3>
-              <div className="flex items-center gap-3">
-                <a href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full border border-black/10 flex items-center justify-center hover:bg-ink hover:text-white transition"><i className="fab fa-twitter"></i></a>
-                <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full border border-black/10 flex items-center justify-center hover:bg-ink hover:text-white transition"><i className="fab fa-facebook-f"></i></a>
-                <a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full border border-black/10 flex items-center justify-center hover:bg-ink hover:text-white transition"><i className="fab fa-linkedin-in"></i></a>
-                <a href={`https://wa.me/?text=${encodeURIComponent(shareText + ' ' + shareUrl)}`} target="_blank" rel="noopener noreferrer" className="w-10 h-10 rounded-full border border-black/10 flex items-center justify-center hover:bg-[#25D366] hover:text-white transition"><i className="fab fa-whatsapp"></i></a>
-                <button onClick={() => { navigator.clipboard.writeText(shareUrl); showToast('Link copied!') }} className="w-10 h-10 rounded-full border border-black/10 flex items-center justify-center hover:bg-ink hover:text-white transition"><i className="fas fa-link"></i></button>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="flex items-center justify-between gap-3 mb-10">
+
+        <Link
+          href="/courses"
+          className="inline-flex items-center gap-2 text-sm text-muted hover:text-primary"
+        >
+          <i
+            className="fas fa-arrow-left"
+            aria-hidden="true"
+          />
+
+          Back to courses
+        </Link>
+
+        <Link
+          href="/courses/cart"
+          className="btn-secondary !py-2.5 !px-4 text-sm"
+        >
+          <i
+            className="fas fa-bag-shopping"
+            aria-hidden="true"
+          />
+
+          Cart ({ids.length})
+        </Link>
+
       </div>
-      <style>{`@keyframes slideUp { from { transform: translate(-50%, 20px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }`}</style>
-    </div>
+
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] gap-8 lg:gap-14 items-start">
+
+        {/* COURSE INFORMATION */}
+
+        <div>
+
+          <div className="section-label mb-4">
+            Course details
+          </div>
+
+          <h1 className="serif text-4xl sm:text-5xl lg:text-6xl leading-tight tracking-tight">
+            {course.title}
+          </h1>
+
+          {course.instructor && (
+            <p className="text-primary font-medium mt-4">
+              By {course.instructor}
+            </p>
+          )}
+
+          {course.description && (
+            <p className="text-muted text-lg leading-relaxed whitespace-pre-line mt-6">
+              {course.description}
+            </p>
+          )}
+
+          {/* COURSE FACTS */}
+
+          <div className="grid grid-cols-3 gap-3 py-6 mt-7 border-y border-black/10">
+
+            <div>
+              <p className="text-xs text-muted mb-2">
+                Level
+              </p>
+
+              <p
+                className={`
+                  inline-block px-2 py-1 rounded-lg
+                  text-xs font-medium
+                  ${difficultyStyle(course.difficulty)}
+                `}
+              >
+                {course.difficulty || 'All levels'}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-muted mb-2">
+                Duration
+              </p>
+
+              <p className="font-medium text-sm">
+                {course.duration || 'Not specified'}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-muted mb-2">
+                Lessons
+              </p>
+
+              <p className="font-medium text-sm">
+                {course.lessons ?? 'Not specified'}
+              </p>
+            </div>
+
+          </div>
+
+          {/* MOBILE CHECKOUT */}
+
+          <div className="lg:hidden mt-7">
+            <div className="premium-card p-5">
+
+              <p className="text-2xl font-semibold text-primary mb-5">
+                {coursePrice(course.price)}
+              </p>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+
+                {inCart ? (
+                  <Link
+                    href="/courses/cart"
+                    className="btn-secondary justify-center !py-3.5 text-sm"
+                  >
+                    View cart
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => add()}
+                    className="btn-secondary justify-center !py-3.5 text-sm"
+                  >
+                    <i className="fas fa-cart-plus" />
+                    Add to cart
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => add(true)}
+                  className="btn-primary justify-center !py-3.5 text-sm"
+                >
+                  {free
+                    ? 'Get free course'
+                    : 'Enroll now'}
+
+                  <i className="fas fa-arrow-right text-xs" />
+                </button>
+
+              </div>
+
+              {notice && (
+                <p className="text-sm text-muted mt-3" role="status">
+                  {notice}
+                </p>
+              )}
+
+              <p className="text-xs text-muted mt-4">
+                No account required.
+              </p>
+
+            </div>
+          </div>
+
+          {/* FULL COURSE DESCRIPTION */}
+
+          {course.about && (
+            <section className="mt-10">
+
+              <h2 className="serif text-3xl mb-5">
+                About this course
+              </h2>
+
+              <div className="text-muted leading-relaxed space-y-4">
+
+                {course.about
+                  .split('\n')
+                  .filter(Boolean)
+                  .map((paragraph, index) => (
+                    <p key={index}>
+                      {paragraph}
+                    </p>
+                  ))}
+
+              </div>
+
+            </section>
+          )}
+
+          {/* SHARE */}
+
+          <div className="mt-10 border-t border-black/10 pt-6">
+
+            <button
+              type="button"
+              onClick={share}
+              className="inline-flex items-center gap-2 text-sm text-ink hover:text-primary transition"
+            >
+              <i
+                className="fas fa-share-nodes"
+                aria-hidden="true"
+              />
+
+              Share this course
+            </button>
+
+          </div>
+
+        </div>
+
+        {/* DESKTOP CHECKOUT */}
+
+        <aside className="hidden lg:block sticky top-24">
+
+          <div className="premium-card p-7">
+
+            <p className="text-sm text-muted mb-2">
+              Course price
+            </p>
+
+            <p className="serif text-4xl text-primary mb-6">
+              {coursePrice(course.price)}
+            </p>
+
+            <div className="space-y-3">
+
+              {inCart ? (
+                <Link
+                  href="/courses/cart"
+                  className="btn-secondary w-full justify-center !py-3.5 text-sm"
+                >
+                  View cart
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => add()}
+                  className="btn-secondary w-full justify-center !py-3.5 text-sm"
+                >
+                  <i className="fas fa-cart-plus" />
+
+                  Add to cart
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => add(true)}
+                className="btn-primary w-full justify-center !py-3.5 text-sm"
+              >
+                {free
+                  ? 'Get free course'
+                  : 'Enroll now'}
+
+                <i className="fas fa-arrow-right text-xs" />
+              </button>
+
+            </div>
+
+            {notice && (
+              <p className="text-sm text-muted mt-3" role="status">
+                {notice}
+              </p>
+            )}
+
+            <div className="border-t border-black/10 pt-5 mt-6">
+
+              <p className="text-sm text-muted leading-relaxed flex gap-2">
+
+                <i
+                  className="fas fa-lock text-primary mt-1"
+                  aria-hidden="true"
+                />
+
+                Course materials are available
+                after successful enrolment.
+
+              </p>
+
+              <p className="text-xs text-muted mt-3">
+                Guest checkout. No account required.
+              </p>
+
+            </div>
+
+          </div>
+
+        </aside>
+
+      </div>
+
+    </main>
   )
 }

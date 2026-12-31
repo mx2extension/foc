@@ -2,31 +2,134 @@ import Hero from '@/components/Hero'
 import Globe from '@/components/Globe'
 import HomeSearch from '@/components/HomeSearch'
 import ProviderCard from '@/components/ProviderCard'
+import BookCover from '@/components/BookCover'
+import type { Book } from '@/lib/book-cart'
+import type { Course } from '@/lib/course-cart'
+import { tools } from '@/lib/campus-toolkit'
+import { guides } from '@/lib/campus-guides'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase/client'
 
+// Refresh the public homepage catalogue periodically without querying on every visit.
+export const revalidate = 120
+
+function displayPrice(price: number) {
+  const amount = Number(price)
+  if (price == null || !Number.isFinite(amount)) return 'View details'
+  return amount === 0 ? 'Free' : `₦${amount.toLocaleString('en-NG')}`
+}
+
+// Stock-photo backgrounds are decorative and never intercept interactions.
+// Images use a single bounded, static layer rather than animated overlays.
+const photography = {
+  learning: 'https://images.unsplash.com/photo-1764213077313-41b4dc822d8c?auto=format&fit=crop&w=1200&q=65',
+  career: 'https://images.unsplash.com/photo-1739298061679-eaca0f50c554?auto=format&fit=crop&w=1200&q=65',
+  community: 'https://images.unsplash.com/photo-1661922030470-1519f30ac424?auto=format&fit=crop&w=1200&q=65',
+}
+
+function PhotoBackdrop({ src, base, position = 'center' }: {
+  src: string
+  base: string
+  position?: string
+}) {
+  return (
+    <div className="absolute inset-0 overflow-hidden pointer-events-none select-none" aria-hidden="true">
+      <div
+        className="absolute inset-y-0 right-0 w-full sm:w-[76%] h-full bg-cover bg-no-repeat opacity-[0.24] sm:opacity-[0.64]"
+        style={{ backgroundImage: `url("${src}")`, backgroundPosition: position }}
+      />
+      <div className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${base} 4%, ${base} 27%, transparent 92%)` }} />
+      <div className="absolute inset-0" style={{ background: `linear-gradient(0deg, ${base} 0%, transparent 65%)` }} />
+    </div>
+  )
+}
+
+// One quiet oversized icon in selected headers, not another navigation menu.
+function HeaderIcon({ icon, color = 'var(--text)' }: { icon: string; color?: string }) {
+  return (
+    <div className="absolute top-5 right-4 sm:top-6 sm:right-10 pointer-events-none select-none overflow-hidden" aria-hidden="true">
+      <i className={`fas ${icon} text-[82px] sm:text-[132px] lg:text-[176px]`} style={{ color, opacity: 0.055 }} />
+    </div>
+  )
+}
+
+function OpportunityPhone() {
+  const categories = [
+    { icon: 'fa-briefcase', title: 'Jobs & internships', detail: 'Employment and work experience', color: '#166534', background: '#DDF5E5' },
+    { icon: 'fa-graduation-cap', title: 'Scholarships & fellowships', detail: 'Funding and study opportunities', color: '#7C4A0D', background: '#F8EDCD' },
+    { icon: 'fa-earth-africa', title: 'Global opportunities', detail: 'Grants and professional growth', color: '#1E4B68', background: '#DEECF6' },
+  ]
+  return (
+    <div className="hidden lg:flex items-center justify-center relative" aria-hidden="true">
+      {/* An illustrative phone, not a reproduction of the WhatsApp interface. */}
+      <div className="relative w-[268px] xl:w-[302px] rounded-[36px] p-[8px] border border-white/25" style={{ background: '#232A2A', boxShadow: '0 18px 45px rgba(0,0,0,.24)' }}>
+        <div className="rounded-[29px] overflow-hidden" style={{ background: '#F3F6F2', color: '#1C3028' }}>
+          <div className="pt-3 pb-4 px-4" style={{ background: '#176249', color: '#FFFFFF' }}>
+            <div className="w-14 h-1.5 mx-auto mb-4 rounded-full" style={{ background: '#0F4938' }} />
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-white shrink-0 bg-cover bg-center" style={{ backgroundImage: 'url("/toolkit/foc-watermark.png")' }} />
+              <div className="min-w-0">
+                <div className="text-sm font-semibold">FindOneCampus</div>
+                <div className="text-[10px] text-white/80">WhatsApp channel</div>
+              </div>
+              <i className="fab fa-whatsapp text-xl ml-auto" />
+            </div>
+          </div>
+          <div className="p-4">
+            <p className="text-[10px] font-medium tracking-wide mb-3 uppercase" style={{ color: '#53665B' }}>What we share</p>
+            <div className="space-y-2.5">
+              {categories.map(item => (
+                <div key={item.title} className="rounded-lg p-2.5 flex items-center gap-2.5" style={{ background: '#FFFFFF' }}>
+                  <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: item.background, color: item.color }}>
+                    <i className={`fas ${item.icon} text-sm`} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] leading-snug font-semibold" style={{ color: '#1C3028' }}>{item.title}</p>
+                    <p className="text-[9px] leading-snug mt-0.5" style={{ color: '#596A60' }}>{item.detail}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 rounded-lg text-center py-2.5 text-xs font-semibold" style={{ background: '#176249', color: '#FFFFFF' }}>Follow our channel</div>
+          </div>
+          <div className="w-20 h-1 rounded-full mx-auto mb-3" style={{ background: '#C2CCC5' }} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default async function Home() {
   // 1. Run database queries concurrently
-  const [providersRes, newsRes] = await Promise.all([
+  const [providersRes, newsRes, coursesRes, booksRes] = await Promise.all([
     supabase.from('providers').select('*').eq('is_approved', true),
-    supabase.from('news_updates').select('*').order('created_at', { ascending: false }).limit(3)
+    supabase.from('news_updates').select('*').order('created_at', { ascending: false }).limit(3),
+    supabase.from('courses').select('id,title,instructor,description,price,difficulty,duration,lessons').order('created_at', { ascending: false }).order('id').limit(4),
+    supabase.from('books').select('id,title,author,description,price,cover_config').order('created_at', { ascending: false }).order('id').limit(4)
   ])
 
   // 2. Extract data safely
   const allProviders = providersRes.data || []
   const latestNews = newsRes.data || []
+  const latestCourses = (coursesRes.data ?? []) as unknown as Course[]
+  const latestBooks = (booksRes.data ?? []) as unknown as Book[]
+  const homepageTools = ['cv-builder', 'business-card', 'invoice-generator', 'letterhead']
+    .map(slug => tools.find(tool => tool.slug === slug))
+    .filter((tool): tool is (typeof tools)[number] => Boolean(tool))
+  const homepageGuides = ['learning-pathway', 'personal-branding', 'first-job-plan']
+    .map(slug => guides.find(guide => guide.slug === slug))
+    .filter((guide): guide is (typeof guides)[number] => Boolean(guide))
 
-  // 3. Sort providers to prioritize Pro & Verified, AND scramble equal scores on every load
-  const featuredProviders = [...allProviders].sort((a: any, b: any) => {
-    const aScore = (a.verification_status === 'verified' ? 2 : 0) + (a.membership === 'pro' ? 1 : 0)
-    const bScore = (b.verification_status === 'verified' ? 2 : 0) + (b.membership === 'pro' ? 1 : 0)
-    
-    if (aScore !== bScore) {
-      return bScore - aScore
-    }
-    
-    return Math.random() - 0.5
-  }).slice(0, 6)
+  // Verified providers first; Pro membership breaks ties, then random rotation per revalidation.
+  const featuredProviders = allProviders
+    .map((provider: any) => ({
+      provider,
+      score: (provider.verification_status === 'verified' ? 2 : 0) + (provider.membership === 'pro' ? 1 : 0),
+      tieBreaker: Math.random(),
+    }))
+    .sort((a, b) => b.score - a.score || a.tieBreaker - b.tieBreaker)
+    .slice(0, 6)
+    .map(item => item.provider)
 
   // 4. Hardcoded FAQs for the homepage preview
   const faqs = [
@@ -40,11 +143,11 @@ export default async function Home() {
     },
     {
       question: "Is FindOneCampus free to use?",
-      answer: "Browsing the campus, searching for providers, and accessing community resources is completely free. Certain premium courses or services may have fees set by individual providers."
+      answer: "Browsing, searching for providers, accessing public guides and building Toolkit previews are free. Some products, courses, services and designed document downloads require payment."
     },
     {
       question: "How does verification work?",
-      answer: "Our verification process ensures that providers are real, trustworthy professionals. Verified badges are given to providers who have completed our identity and credentials check."
+      answer: "A verified badge indicates that a provider has completed FindOneCampus verification. We encourage clients to review profiles and agree on service details directly before paying."
     }
   ]
 
@@ -64,127 +167,315 @@ export default async function Home() {
         </div>
       </div>
       
-      {/* MARQUEE */}
-      <section className="py-8 border-y border-black/5 overflow-hidden bg-paper relative">
-        <div className="flex animate-marquee whitespace-nowrap">
-          <div className="flex items-center gap-12 px-6 text-2xl md:text-3xl serif text-ink/40">
-            <span>knowledge</span><span className="text-primary">•</span>
-            <span>professionals</span><span className="text-primary">•</span>
-            <span>books</span><span className="text-primary">•</span>
-            <span>courses</span><span className="text-primary">•</span>
-            <span>opportunities</span><span className="text-primary">•</span>
-            <span>answers</span><span className="text-primary">•</span>
-            <span>growth</span><span className="text-primary">•</span>
-          </div>
-          <div className="flex items-center gap-12 px-6 text-2xl md:text-3xl serif text-ink/40">
-            <span>knowledge</span><span className="text-primary">•</span>
-            <span>professionals</span><span className="text-primary">•</span>
-            <span>books</span><span className="text-primary">•</span>
-            <span>courses</span><span className="text-primary">•</span>
-            <span>opportunities</span><span className="text-primary">•</span>
-            <span>answers</span><span className="text-primary">•</span>
-            <span>growth</span><span className="text-primary">•</span>
-          </div>
-        </div>
-      </section>
-
       {/* SEARCH SECTION */}
-      <section className="relative py-24 lg:py-32 overflow-hidden">
-        <div className="orb" style={{ width: '600px', height: '600px', background: 'rgba(193,18,31,0.06)', top: '20%', left: '50%', transform: 'translate(-50%, -50%)' }}></div>
+      <section id="search" className="relative z-20 py-12 sm:py-16 lg:py-24" style={{ background: 'linear-gradient(180deg, var(--primary-soft), transparent), var(--bg)' }}>
         
+        <HeaderIcon icon="fa-magnifying-glass" />
         <div className="relative max-w-5xl mx-auto px-6 lg:px-10 text-center z-10">
           <div className="section-label justify-center mb-6 inline-flex reveal">Start your search</div>
           <h2 className="serif mb-6 reveal reveal-delay-1" style={{ fontSize: 'clamp(40px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
             What are you looking for <span className="serif-italic gradient-text">today?</span>
           </h2>
-          <p className="text-lg text-muted mb-12 max-w-2xl mx-auto reveal reveal-delay-2">
-            Type a name, a skill, a book title, a course topic, or a question. The campus is listening.
+          <p className="text-base sm:text-lg text-muted mb-8 sm:mb-12 max-w-2xl mx-auto reveal reveal-delay-2">
+            Type a name, a skill, a book title, a course topic, a professional tool, or a question. The campus is listening.
           </p>
           <HomeSearch />
         </div>
       </section>
 
-      {/* FEATURED CATEGORIES: 2x3 on Mobile (4 visible at once) | 3x2 on Desktop */}
-      <section className="py-20 lg:py-32 bg-paper relative overflow-hidden">
-        <div className="orb" style={{ width: '500px', height: '500px', background: 'rgba(212,160,23,0.05)', bottom: '0', right: '-100px' }}></div>
-
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 z-10">
+      {/* FEATURED PROVIDERS: 2x3 on Mobile | 3x2 on Desktop */}
+      <section id="providers" className="py-16 lg:py-24 relative overflow-hidden" style={{ background: 'var(--bg)' }}>
+        <HeaderIcon icon="fa-users" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 lg:mb-16 gap-6">
             <div>
-              <div className="section-label mb-4 lg:mb-6 reveal">Explore the campus</div>
+              <div className="section-label mb-4 lg:mb-6 reveal">Meet the people</div>
               <h2 className="serif reveal reveal-delay-1" style={{ fontSize: 'clamp(34px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
-                Featured <span className="serif-italic gradient-text">Categories</span>
+                Featured <span className="serif-italic gradient-text">Providers</span>
               </h2>
             </div>
-            <p className="text-muted max-w-md text-base lg:text-lg reveal reveal-delay-2">
-              Six doorways into the campus. Each one a different way to find what — or who — you&apos;re looking for.
-            </p>
+            <div className="hidden md:block self-start md:self-auto">
+              <Link href="/providers" className="btn-secondary !py-3 !px-5 text-sm whitespace-nowrap reveal reveal-delay-2">
+                View all <i className="fas fa-arrow-right text-xs"></i>
+              </Link>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 lg:gap-6">
-            {[
-              { icon: 'fa-user-tie', title: 'Professionals', desc: 'Find trusted experts across every field.', meta: 'Verified experts • Global network', color: 'bg-primary/10 text-primary', link: '/providers' },
-              { icon: 'fa-book-open', title: 'Books', desc: 'A curated digital bookstore of independent titles.', meta: 'Curated titles • Instant download', color: 'bg-accent/15 text-accent', link: '/books' },
-              { icon: 'fa-graduation-cap', title: 'Courses', desc: 'Live and self-paced courses taught by practitioners.', meta: 'Live & self-paced • Taught by doers', color: 'bg-ink/10 text-ink', link: '/courses' },
-              { icon: 'fa-bag-shopping', title: 'The Shop', desc: 'Premium gadgets, fashion, and home goods delivered globally.', meta: 'Curated tech & lifestyle • Secure checkout', color: 'bg-gradient-to-br from-primary to-accent text-white', link: '/shop' },
-              { icon: 'fa-toolbox', title: 'Resources', desc: 'Tools, articles, and movies for the lifelong learner.', meta: 'Hand-picked • Updated regularly', color: 'bg-accent/15 text-accent', link: '/resources' },
-              { icon: 'fa-compass', title: 'Community', desc: 'Get-To-Know About the Campus to Stay Involved', meta: 'Weekly drops • Community-curated', color: 'bg-ink/10 text-ink', link: '/community' },
-            ].map((cat, i) => (
-              <Link href={cat.link} key={i} className={`premium-card p-4 sm:p-6 lg:p-10 group cursor-pointer reveal reveal-delay-${(i % 3) + 1} flex flex-col justify-between`}>
-                <div>
-                  <div className="flex items-start justify-between mb-4 sm:mb-6 lg:mb-12">
-                    <div className={`w-10 h-10 sm:w-12 sm:h-12 lg:w-14 lg:h-14 rounded-xl lg:rounded-2xl ${cat.color} flex items-center justify-center transition-transform group-hover:scale-110 group-hover:rotate-[-5deg]`}>
-                      <i className={`fas ${cat.icon} text-base lg:text-xl`}></i>
-                    </div>
-                    <i className="fas fa-arrow-up-right text-muted text-xs lg:text-sm"></i>
-                  </div>
-                  <h3 className="serif text-lg sm:text-2xl lg:text-3xl mb-1.5 lg:mb-2">{cat.title}</h3>
-                  <p className="text-xs sm:text-sm lg:text-base text-muted leading-relaxed mb-4 lg:mb-6 line-clamp-2 lg:line-clamp-none">{cat.desc}</p>
-                </div>
-                <div className="flex items-center gap-1.5 lg:gap-2 text-[11px] sm:text-xs lg:text-sm text-primary font-medium pt-2 lg:pt-0 border-t lg:border-t-0 border-black/5">
-                  <span>{cat.meta.split('•')[0]}</span>
-                  <span className="hidden lg:inline-block w-1 h-1 rounded-full bg-muted"></span>
-                  <span className="hidden lg:inline">{cat.meta.split('•')[1]}</span>
-                </div>
-              </Link>
-            ))}
+            {featuredProviders && featuredProviders.length > 0 ? (
+              featuredProviders.map((provider: any) => (
+                <ProviderCard key={provider.id} provider={provider} />
+              ))
+            ) : (
+              <div className="col-span-full text-center py-20 text-muted">
+                No approved providers yet. Be the first to join!
+              </div>
+            )}
+          </div>
+
+          <div className="mt-6 text-center md:hidden">
+            <Link href="/providers" className="btn-secondary !py-3 !px-5 text-sm whitespace-nowrap reveal reveal-delay-2">
+              View all <i className="fas fa-arrow-right text-xs"></i>
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* SPONSORED AD - RUN ADS WITH US */}
-      <section className="py-16 relative overflow-hidden">
-        <div className="max-w-4xl mx-auto px-6 lg:px-10">
-          <div className="premium-card p-8 md:p-12 !bg-[#121212] text-white flex flex-col md:flex-row items-center justify-between gap-8 text-center md:text-left shadow-2xl border border-white/10">
+      {/* LATEST COURSES — four real catalogue entries, not the entire catalogue */}
+      <section id="courses" className="py-14 lg:py-20 relative overflow-hidden" style={{ background: 'var(--surface-muted)' }}>
+        <PhotoBackdrop src={photography.learning} base="var(--surface-muted)" position="center 45%" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 lg:mb-12 gap-4">
             <div>
-              <span className="text-xs uppercase tracking-widest text-accent font-bold mb-2 block">Sponsored</span>
-              <h3 className="serif text-2xl md:text-3xl mb-2 text-white">Reach 50,000+ Global Searchers</h3>
-              <p className="text-white/70 max-w-md">Advertise your business, course, or product to a highly engaged community of learners and professionals.</p>
+              <div className="section-label mb-4 reveal">Learn from doers</div>
+              <h2 className="serif reveal reveal-delay-1" style={{ fontSize: 'clamp(34px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
+                Latest <span className="serif-italic gradient-text">Courses.</span>
+              </h2>
             </div>
-            <a 
-              href="https://wa.me/2348149193063?text=I%20want%20to%20run%20an%20ad%20on%20FindOneCampus" 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="btn-primary !bg-white !text-black whitespace-nowrap !py-4 !px-8 hover:!bg-paper transition"
+            <div className="hidden md:block"><Link href="/courses" className="btn-secondary !py-3 !px-5 text-sm whitespace-nowrap">
+              View all courses <i className="fas fa-arrow-right text-xs" aria-hidden="true" />
+            </Link></div>
+          </div>
+
+          {latestCourses.length > 0 ? (
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+              {latestCourses.map(course => (
+                <Link key={course.id} href={`/courses/${course.id}`} className="premium-card group flex flex-col min-w-0 h-full p-3 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <span className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                      <i className="fas fa-graduation-cap" aria-hidden="true" />
+                    </span>
+                    {course.difficulty && <span className="text-[10px] sm:text-xs font-medium text-muted">{course.difficulty}</span>}
+                  </div>
+                  <h3 className="font-semibold text-base sm:text-lg leading-snug group-hover:text-primary transition break-words">{course.title}</h3>
+                  {course.instructor && <p className="text-xs text-muted mt-1.5 break-words">{course.instructor}</p>}
+                  {course.description && <p className="text-xs sm:text-sm text-muted leading-relaxed line-clamp-2 mt-3">{course.description}</p>}
+                  <div className="mt-auto pt-4">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] sm:text-xs text-muted mb-3">
+                      {course.duration && <span><i className="fas fa-clock mr-1" aria-hidden="true" />{course.duration}</span>}
+                      {course.lessons != null && <span>{course.lessons} lessons</span>}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-black/10 pt-3">
+                      <span className="font-semibold text-primary text-sm break-words">{displayPrice(course.price)}</span>
+                      <i className="fas fa-arrow-right text-primary text-xs shrink-0" aria-hidden="true" />
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="text-center text-muted py-10">{coursesRes.error ? 'Courses are temporarily unavailable.' : 'No courses available yet.'}</p>
+          )}
+
+          <div className="mt-6 text-center md:hidden">
+            <Link href="/courses" className="btn-secondary !py-3 !px-5 text-sm">View all courses <i className="fas fa-arrow-right text-xs" aria-hidden="true" /></Link>
+          </div>
+        </div>
+      </section>
+
+      {/* LATEST BOOKS — use the existing bookstore cover component */}
+      <section id="books" className="py-14 lg:py-20 relative overflow-hidden" style={{ background: 'var(--surface)' }}>
+        <HeaderIcon icon="fa-book-open" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 lg:mb-12 gap-4">
+            <div>
+              <div className="section-label mb-4 reveal">The bookstore</div>
+              <h2 className="serif reveal reveal-delay-1" style={{ fontSize: 'clamp(34px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
+                Latest <span className="serif-italic gradient-text">Books.</span>
+              </h2>
+            </div>
+            <div className="hidden md:block"><Link href="/books" className="btn-secondary !py-3 !px-5 text-sm whitespace-nowrap">
+              View all books <i className="fas fa-arrow-right text-xs" aria-hidden="true" />
+            </Link></div>
+          </div>
+
+          {latestBooks.length > 0 ? (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+              {latestBooks.map(book => (
+                <Link key={book.id} href={`/books/${book.id}`} className="premium-card p-2.5 sm:p-4 flex flex-col h-full min-w-0 group">
+                  <BookCover book={book} />
+                  <div className="flex flex-col flex-1 px-1 pt-3 sm:pt-4">
+                    <h3 className="font-semibold text-sm sm:text-lg leading-snug group-hover:text-primary transition break-words">{book.title}</h3>
+                    {book.author && <p className="text-xs sm:text-sm text-muted mt-1 break-words">{book.author}</p>}
+                    <div className="flex items-center justify-between gap-2 mt-auto pt-4">
+                      <span className="font-semibold text-primary text-sm break-words">{displayPrice(book.price)}</span>
+                      <i className="fas fa-arrow-right text-xs text-primary shrink-0" aria-hidden="true" />
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="text-center text-muted py-10">{booksRes.error ? 'Books are temporarily unavailable.' : 'No books available yet.'}</p>
+          )}
+
+          <div className="mt-6 text-center md:hidden">
+            <Link href="/books" className="btn-secondary !py-3 !px-5 text-sm">View all books <i className="fas fa-arrow-right text-xs" aria-hidden="true" /></Link>
+          </div>
+        </div>
+      </section>
+
+      {/* CAMPUS TOOLKIT — four shortcuts into the existing toolkit */}
+      <section id="toolkit" className="py-14 lg:py-20 relative overflow-hidden" style={{ background: '#49191E' }}>
+        <HeaderIcon icon="fa-file-lines" color="#FFFFFF" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 lg:mb-12 gap-4">
+            <div>
+              <div className="section-label mb-4 reveal" style={{ color: '#F2CC7F' }}>Practical tools for work</div>
+              <h2 className="serif reveal reveal-delay-1" style={{ fontSize: 'clamp(34px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em', color: '#FFFFFF' }}>
+                Campus <span className="serif-italic" style={{ color: '#F2CC7F' }}>Toolkit.</span>
+              </h2>
+              <p className="text-sm sm:text-base mt-3 max-w-xl" style={{ color: '#F0DFDE' }}>Build and preview professional documents without registration. Pay only when you choose a designed download.</p>
+            </div>
+            <div className="hidden md:block"><Link href="/toolkit" className="btn-secondary !py-3 !px-5 text-sm whitespace-nowrap">
+              Explore all tools <i className="fas fa-arrow-right text-xs" aria-hidden="true" />
+            </Link></div>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            {homepageTools.map(tool => (
+              <Link key={tool.slug} href={`/toolkit/${tool.slug}`} className="premium-card min-w-0 group flex flex-col">
+                <div className="aspect-[5/3] flex items-center justify-center overflow-hidden p-3 sm:p-4" style={{ background: '#EAE7E1' }}>
+                  <img
+                    src={`/toolkit/samples/${tool.slug}-${tool.slug === 'business-card' ? 'studio' : tool.slug === 'cv-builder' ? 'corporate' : 'executive'}.png`}
+                    alt={`${tool.title} template example`}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div className="p-3 sm:p-5 flex flex-col flex-1">
+                  <h3 className="font-semibold text-sm sm:text-lg leading-snug group-hover:text-primary transition break-words">{tool.title}</h3>
+                  <p className="text-xs sm:text-sm text-muted leading-relaxed mt-2 mb-4 line-clamp-3">{tool.description}</p>
+                  <span className="mt-auto text-primary text-xs sm:text-sm font-medium inline-flex items-center gap-2">Open tool <i className="fas fa-arrow-right text-xs" aria-hidden="true" /></span>
+                </div>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-6 text-center md:hidden">
+            <Link href="/toolkit" className="btn-secondary !py-3 !px-5 text-sm">Explore all tools <i className="fas fa-arrow-right text-xs" aria-hidden="true" /></Link>
+          </div>
+        </div>
+      </section>
+
+      {/* RESOURCE CENTRE — curated guides and links, not duplicate category tiles */}
+      <section id="resources" className="py-14 lg:py-20 relative overflow-hidden" style={{ background: 'var(--surface)' }}>
+        <PhotoBackdrop src={photography.career} base="var(--surface)" position="center 38%" />
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 lg:mb-12 gap-4">
+            <div>
+              <div className="section-label mb-4 reveal">Career and professional development</div>
+              <h2 className="serif reveal reveal-delay-1" style={{ fontSize: 'clamp(34px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
+                Resource <span className="serif-italic gradient-text">Centre.</span>
+              </h2>
+              <p className="text-sm sm:text-base text-muted mt-3 max-w-xl">Practical guidance on careers, qualifications, professional visibility and business development.</p>
+            </div>
+            <div className="hidden md:block"><Link href="/resources" className="btn-secondary !py-3 !px-5 text-sm whitespace-nowrap">
+              View all guides <i className="fas fa-arrow-right text-xs" aria-hidden="true" />
+            </Link></div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5">
+            {homepageGuides.map(guide => (
+              <Link key={guide.slug} href={`/resources/guides/${guide.slug}`} className="premium-card p-5 sm:p-7 flex flex-col group">
+                <span className="text-xs font-medium text-primary mb-3">{guide.category}</span>
+                <h3 className="serif text-2xl sm:text-3xl leading-tight group-hover:text-primary transition mb-3">{guide.title}</h3>
+                <p className="text-sm text-muted leading-relaxed mb-5">{guide.description}</p>
+                <span className="mt-auto text-primary text-sm font-medium inline-flex items-center gap-2">Read guide <i className="fas fa-arrow-right text-xs" aria-hidden="true" /></span>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-6 text-center md:hidden">
+            <Link href="/resources" className="btn-secondary !py-3 !px-5 text-sm">View all guides <i className="fas fa-arrow-right text-xs" aria-hidden="true" /></Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ADVERTISING — compact interlude after resources, not a competing hero */}
+      <aside aria-label="Advertise on FindOneCampus" className="py-6 sm:py-8" style={{ background: 'var(--surface)' }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <div className="relative overflow-hidden rounded-2xl px-5 py-6 sm:px-8 sm:py-8 flex flex-col md:flex-row md:items-center justify-between gap-5" style={{ background: '#17191D', color: '#FFFFFF' }}>
+            <HeaderIcon icon="fa-bullhorn" color="#FFFFFF" />
+            <div className="relative">
+              <span className="text-xs uppercase tracking-widest font-semibold block mb-2" style={{ color: '#F2CC7F' }}>Advertising</span>
+              <h3 className="serif text-2xl sm:text-3xl mb-2" style={{ color: '#FFFFFF' }}>Reach a global audience</h3>
+              <p className="text-sm sm:text-base" style={{ color: '#D0D1D5' }}>Advertise your business, course or product to learners and professionals on FindOneCampus.</p>
+            </div>
+            <a
+              href="https://wa.me/2348149193063?text=I%20want%20to%20run%20an%20ad%20on%20FindOneCampus"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="relative self-start md:self-auto inline-flex justify-center items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 min-h-11"
+              style={{ background: '#FFFFFF', color: '#17191D' }}
             >
-              <i className="fab fa-whatsapp mr-2 text-green-600"></i> Run an Ad
+              <i className="fab fa-whatsapp text-green-700" aria-hidden="true" /> Run an Ad
             </a>
+          </div>
+        </div>
+      </aside>
+
+      {/* NEWS & UPDATES */}
+      <section id="news" className="py-16 lg:py-24 relative" style={{ background: 'var(--bg)' }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 lg:mb-12 gap-6">
+            <div>
+              <div className="section-label mb-6 reveal">Campus Bulletin</div>
+              <h2 className="serif reveal reveal-delay-1" style={{ fontSize: 'clamp(40px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
+                News &amp; <span className="serif-italic gradient-text">Updates.</span>
+              </h2>
+            </div>
+            <div className="hidden md:block">
+              <Link href="/news" className="btn-secondary !py-3 !px-5 text-sm whitespace-nowrap reveal reveal-delay-2">
+                View all news <i className="fas fa-arrow-right text-xs"></i>
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            {latestNews.map((article: any, i: number) => (
+              <Link href={`/news/${article.id}`} key={article.id} className={`premium-card overflow-hidden group reveal reveal-delay-${i+1} flex flex-col`}>
+                <div className="aspect-video w-full overflow-hidden relative bg-black/5">
+                  <img 
+                    src={article.image_url || 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800&h=400&fit=crop'} 
+                    alt={article.title} 
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 absolute inset-0"
+                  />
+                </div>
+                <div className="p-4 sm:p-6 flex flex-col flex-grow">
+                  <div className="flex items-center gap-2 text-xs text-muted mb-3">
+                    <span>{new Date(article.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
+                    <span className="w-1 h-1 rounded-full bg-muted"></span>
+                    <span>{article.author}</span>
+                  </div>
+                  <h3 className="serif text-2xl mb-2 leading-tight group-hover:text-primary transition">{article.title}</h3>
+                  <p className="text-sm text-muted leading-relaxed line-clamp-2">{article.excerpt}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+          
+          {latestNews.length === 0 && (
+            <div className="text-center py-20 text-muted">No news articles yet.</div>
+          )}
+
+          <div className="mt-6 text-center md:hidden">
+            <Link href="/news" className="btn-secondary !py-3 !px-5 text-sm whitespace-nowrap reveal reveal-delay-2">
+              View all news <i className="fas fa-arrow-right text-xs"></i>
+            </Link>
           </div>
         </div>
       </section>
 
       {/* WHY FINDONECAMPUS */}
-      <section className="py-24 lg:py-32 relative overflow-hidden">
-        <div className="orb" style={{ width: '700px', height: '700px', background: 'rgba(212,160,23,0.05)', top: '20%', right: '-200px' }}></div>
+      <section id="why-findonecampus" className="py-16 lg:py-24 relative overflow-hidden" style={{ background: 'var(--surface-muted)' }}>
 
         <div className="relative max-w-7xl mx-auto px-6 lg:px-10 z-10">
-          <div className="grid lg:grid-cols-2 gap-16 lg:gap-24 items-center">
+          <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
             <div>
               <div className="section-label mb-6 reveal">Our philosophy</div>
               <h2 className="serif mb-10 reveal reveal-delay-1" style={{ fontSize: 'clamp(40px, 6vw, 80px)', lineHeight: 0.95, letterSpacing: '-0.02em' }}>
                 Why <span className="serif-italic gradient-text">FindOneCampus?</span>
               </h2>
-              <div className="space-y-6 text-lg text-ink/75 leading-relaxed reveal reveal-delay-2">
+              <div className="space-y-6 text-base sm:text-lg text-ink/75 leading-relaxed reveal reveal-delay-2">
                 <p>The world is one giant campus.</p>
                 <p>In classrooms, in markets, in studios, in offices, in homes — people are teaching each other, building with each other, and searching for what comes next.</p>
                 <p>FindOneCampus exists to make that search simpler. To connect the learner with the teacher. The builder with the client. The reader with the book. The dreamer with the opportunity.</p>
@@ -223,110 +514,49 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* FEATURED PROVIDERS: 2x3 on Mobile | 3x2 on Desktop */}
-      <section id="providers" className="py-20 lg:py-32 bg-paper relative">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 lg:mb-16 gap-6">
-            <div>
-              <div className="section-label mb-4 lg:mb-6 reveal">Meet the people</div>
-              <h2 className="serif reveal reveal-delay-1" style={{ fontSize: 'clamp(34px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
-                Featured <span className="serif-italic gradient-text">Providers</span>
-              </h2>
-            </div>
-            <Link href="/providers" className="btn-secondary !py-3 !px-5 text-sm whitespace-nowrap self-start md:self-auto reveal reveal-delay-2">
-              View all <i className="fas fa-arrow-right text-xs"></i>
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5 lg:gap-6">
-            {featuredProviders && featuredProviders.length > 0 ? (
-              featuredProviders.map((provider: any) => (
-                <ProviderCard key={provider.id} provider={provider} />
-              ))
-            ) : (
-              <div className="col-span-full text-center py-20 text-muted">
-                No approved providers yet. Be the first to join!
+      {/* COMMUNITY — an editorial photo and a desktop-only phone illustration */}
+      <section id="community" className="relative overflow-hidden py-12 sm:py-16 lg:py-24" style={{ background: '#142C25', color: '#FFFFFF' }}>
+        <PhotoBackdrop src={photography.community} base="#142C25" position="center 42%" />
+        {/* Dark tint preserves contrast even if the photo is unusually bright. */}
+        <div className="absolute inset-0 pointer-events-none" style={{ background: 'rgba(11, 36, 27, .22)' }} aria-hidden="true" />
+        <div className="relative max-w-7xl mx-auto px-5 sm:px-8 lg:px-10">
+          <div className="grid lg:grid-cols-[1.2fr_.8fr] gap-10 xl:gap-16 items-center">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 mb-5 sm:mb-7 text-sm font-medium" style={{ color: '#B6F1CD' }}>
+                <i className="fab fa-whatsapp text-lg" aria-hidden="true" />
+                <span>Join the community</span>
               </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* COMMUNITY */}
-      <section id="community" className="py-24 lg:py-32 relative overflow-hidden bg-ink text-white">
-        <div className="orb" style={{ width: '600px', height: '600px', background: 'rgba(193,18,31,0.2)', top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }}></div>
-
-        <div className="relative max-w-5xl mx-auto px-6 lg:px-10 text-center z-10">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 mb-8 reveal">
-            <i className="fab fa-whatsapp text-green-400"></i>
-            <span className="text-sm">Join the community</span>
-          </div>
-          <h2 className="serif mb-8 reveal reveal-delay-1" style={{ fontSize: 'clamp(40px, 7vw, 88px)', lineHeight: 0.95, letterSpacing: '-0.02em' }}>
-            Opportunities don&apos;t live on websites.<br />
-            <span className="serif-italic" style={{ background: 'linear-gradient(135deg, #D4A017, #C1121F)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>They live in conversations.</span>
-          </h2>
-          <p className="text-xl text-white/70 max-w-2xl mx-auto mb-12 leading-relaxed reveal reveal-delay-2">
-            We share daily opportunities in our WhatsApp Community. Jobs, scholarships, fellowships, grants, and internships — straight to your phone.
-          </p>
-          <a href="https://chat.whatsapp.com" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-3 px-8 py-5 rounded-full bg-[#25D366] text-white font-medium hover:scale-105 transition-transform reveal reveal-delay-3" style={{ boxShadow: '0 20px 50px -15px rgba(37,211,102,0.5)' }}>
-            <i className="fab fa-whatsapp text-2xl"></i>
-            <span>Join FindOneCampus WhatsApp Community</span>
-            <i className="fas fa-arrow-right text-sm"></i>
-          </a>
-        </div>
-      </section>
-
-      {/* NEWS & UPDATES */}
-      <section className="py-24 lg:py-32 relative overflow-hidden bg-paper">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
-            <div>
-              <div className="section-label mb-6 reveal">Campus Bulletin</div>
-              <h2 className="serif reveal reveal-delay-1" style={{ fontSize: 'clamp(40px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
-                News &amp; <span className="serif-italic gradient-text">Updates.</span>
+              <h2 className="serif mb-5 sm:mb-7 reveal" style={{ fontSize: 'clamp(32px, 5.3vw, 76px)', lineHeight: 1.02, letterSpacing: '-0.02em', color: '#FFFFFF' }}>
+                Opportunities don&apos;t live on websites.{' '}
+                <span className="serif-italic block mt-1" style={{ color: '#AEEAC2' }}>They live in conversations.</span>
               </h2>
+              <p className="text-sm sm:text-lg leading-relaxed max-w-xl mb-6 sm:mb-8" style={{ color: '#D7E8DE' }}>
+                We share daily opportunities in our WhatsApp Community. Jobs, scholarships, fellowships, grants, and internships — straight to your phone.
+              </p>
+              <a
+                href="https://whatsapp.com/channel/0029Vb75uej0wajzyNM1hN2k"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 min-h-11 max-w-full px-4 py-2.5 sm:px-5 sm:py-3 rounded-lg text-sm font-semibold transition-colors hover:opacity-90"
+                style={{ background: '#D8F5E2', color: '#145B35' }}
+              >
+                <i className="fab fa-whatsapp text-lg shrink-0" aria-hidden="true" />
+                <span className="sm:hidden">Join WhatsApp channel</span>
+                <span className="hidden sm:inline">Join FindOneCampus on WhatsApp</span>
+                <i className="fas fa-arrow-right text-xs shrink-0" aria-hidden="true" />
+              </a>
             </div>
-            <Link href="/news" className="btn-secondary !py-3 !px-5 text-sm whitespace-nowrap reveal reveal-delay-2">
-              View all news <i className="fas fa-arrow-right text-xs"></i>
-            </Link>
+            <OpportunityPhone />
           </div>
-
-          <div className="grid md:grid-cols-3 gap-6">
-            {latestNews.map((article: any, i: number) => (
-              <Link href={`/news/${article.id}`} key={article.id} className={`premium-card overflow-hidden group reveal reveal-delay-${i+1} flex flex-col`}>
-                <div className="aspect-video w-full overflow-hidden relative bg-black/5">
-                  <img 
-                    src={article.image_url || 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800&h=400&fit=crop'} 
-                    alt={article.title} 
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105 absolute inset-0"
-                  />
-                </div>
-                <div className="p-6 flex flex-col flex-grow">
-                  <div className="flex items-center gap-2 text-xs text-muted mb-3">
-                    <span>{new Date(article.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
-                    <span className="w-1 h-1 rounded-full bg-muted"></span>
-                    <span>{article.author}</span>
-                  </div>
-                  <h3 className="serif text-2xl mb-2 leading-tight group-hover:text-primary transition">{article.title}</h3>
-                  <p className="text-sm text-muted leading-relaxed line-clamp-2">{article.excerpt}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
-          
-          {latestNews.length === 0 && (
-            <div className="text-center py-20 text-muted">No news articles yet.</div>
-          )}
         </div>
       </section>
 
       {/* FAQ SECTION */}
-      <section id="faq" className="py-24 lg:py-32 relative overflow-hidden">
-        <div className="orb" style={{ width: '500px', height: '500px', background: 'rgba(193,18,31,0.05)', top: '10%', left: '-100px' }}></div>
+      <section id="faq" className="py-16 lg:py-24 relative overflow-hidden" style={{ background: 'var(--surface)' }}>
+        <HeaderIcon icon="fa-comments" />
 
         <div className="relative max-w-4xl mx-auto px-6 lg:px-10 z-10">
-          <div className="text-center mb-16">
+          <div className="text-center mb-10 lg:mb-16">
             <div className="section-label justify-center mb-6 inline-flex reveal">Questions, answered</div>
             <h2 className="serif mb-6 reveal reveal-delay-1" style={{ fontSize: 'clamp(40px, 6vw, 72px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
               Frequently <span className="serif-italic gradient-text">Asked.</span>
@@ -342,13 +572,13 @@ export default async function Home() {
                 key={i}
                 className={`group premium-card p-0 overflow-hidden reveal reveal-delay-${(i % 3) + 1}`}
               >
-                <summary className="flex items-center justify-between gap-4 cursor-pointer list-none p-6 lg:p-8 select-none">
+                <summary className="flex items-center justify-between gap-4 cursor-pointer list-none p-4 sm:p-6 lg:p-8 select-none">
                   <span className="serif text-xl lg:text-2xl pr-4">{faq.question}</span>
                   <span className="shrink-0 w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center transition-transform duration-300 group-open:rotate-45">
                     <i className="fas fa-plus text-sm"></i>
                   </span>
                 </summary>
-                <div className="px-6 lg:px-8 pb-6 lg:pb-8 -mt-2 text-muted leading-relaxed text-lg">
+                <div className="px-6 lg:px-8 pb-6 lg:pb-8 -mt-2 text-muted leading-relaxed text-base sm:text-lg">
                   {faq.answer}
                 </div>
               </details>
@@ -364,9 +594,9 @@ export default async function Home() {
       </section>
 
       {/* CTA: Stacked on Mobile | Side-by-side on Desktop */}
-      <section className="py-24 lg:py-32 relative">
+      <section className="py-12 lg:py-20 relative" style={{ background: 'var(--surface-muted)' }}>
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="relative p-8 sm:p-12 lg:p-20 text-center rounded-[28px] border border-black/10 bg-gradient-to-br from-white to-paper overflow-hidden shadow-sm reveal">
+          <div className="relative p-8 sm:p-12 lg:p-20 text-center rounded-[28px] border border-black/10  overflow-hidden shadow-sm reveal" style={{ background: 'linear-gradient(145deg, var(--primary-soft), transparent 60%), var(--bg)' }}>
             <div className="relative z-10">
               <h2 className="serif mb-6 sm:mb-8" style={{ fontSize: 'clamp(34px, 6vw, 80px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
                 Find what you&apos;re<br />
@@ -375,12 +605,12 @@ export default async function Home() {
               <p className="text-base sm:text-lg text-muted max-w-xl mx-auto mb-8 sm:mb-10">
                 Whether it&apos;s a person, a book, a course, an opportunity, or the perfect gadget — the campus is here, and the doors are open.
               </p>
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 max-w-md sm:max-w-none mx-auto">
-                <Link href="/shop" className="btn-primary w-full sm:w-auto justify-center">
+              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4 mx-auto">
+                <Link href="/shop" className="btn-primary !px-4 !py-2.5 !text-sm sm:!px-6 sm:!py-3 justify-center">
                   <span>Visit the Shop</span>
                   <i className="fas fa-arrow-right text-xs"></i>
                 </Link>
-                <Link href="/providers" className="btn-secondary w-full sm:w-auto justify-center">
+                <Link href="/providers" className="btn-secondary !px-4 !py-2.5 !text-sm sm:!px-6 sm:!py-3 justify-center">
                   <span>Find a Professional</span>
                   <i className="fas fa-arrow-right text-xs"></i>
                 </Link>

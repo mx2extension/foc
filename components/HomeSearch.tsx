@@ -1,109 +1,444 @@
 'use client'
-import { useState, useEffect } from 'react'
+
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase/client'
+import { tools } from '@/lib/campus-toolkit'
+import { guides } from '@/lib/campus-guides'
 
-export default function HomeSearch() {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<{ providers: any[]; books: any[]; courses: any[] } | null>(null) // Fixed type
-  const [loading, setLoading] = useState(false)
+type Group = 'providers' | 'news' | 'courses' | 'books' | 'tools' | 'guides' | 'pages'
+type Filter = 'all' | Group
+
+interface SearchItem {
+  id: string
+  group: Group
+  title: string
+  detail: string
+  keywords: string[]
+  href: string
+  icon: string
+  verified?: boolean
+  pro?: boolean
+  excerpt?: string
+}
+
+interface Provider {
+  id: string
+  full_name: string
+  profession: string
+  bio: string | null
+  city: string | null
+  country: string | null
+  skills: string[] | null
+  verification_status: string | null
+  membership: string | null
+}
+
+interface News {
+  id: string
+  title: string
+  author: string | null
+  excerpt: string | null
+}
+
+interface Course {
+  id: string
+  title: string
+  instructor: string | null
+  price: number | null
+}
+
+interface Book {
+  id: string
+  title: string
+  author: string | null
+}
+
+const groups: { id: Group; label: string }[] = [
+  { id: 'providers', label: 'Providers & Services' },
+  { id: 'news', label: 'News & Updates' },
+  { id: 'courses', label: 'Courses' },
+  { id: 'books', label: 'Books' },
+  { id: 'tools', label: 'Campus Toolkit' },
+  { id: 'guides', label: 'Career & Business Guides' },
+  { id: 'pages', label: 'Campus Pages' },
+]
+
+const pages: SearchItem[] = [
+  ...tools.map((t): SearchItem=>({id:t.slug,group:'tools',title:t.title,detail:t.description,keywords:t.keywords,href:'/toolkit/'+t.slug,icon:t.icon})),
+  ...guides.map((g): SearchItem=>({id:g.slug,group:'guides',title:g.title,detail:g.category,keywords:[g.category,g.description],href:'/resources/guides/'+g.slug,icon:'fa-file-lines'})),
+  {id:'toolkit',group:'pages',title:'Campus Toolkit',detail:'Free browser-based professional document tools',keywords:['cv','invoice','cover letter','business','tools'],href:'/toolkit',icon:'fa-toolbox'},
+  { id: 'providers', group: 'pages', title: 'Provider Directory', detail: 'Discover professionals and service providers', keywords: ['expert', 'professional', 'freelancer', 'services', 'hire', 'providers'], href: '/providers', icon: 'fa-users' },
+  { id: 'books', group: 'pages', title: 'Books', detail: 'Discover books and independent authors', keywords: ['bookstore', 'read', 'ebook', 'books', 'author'], href: '/books', icon: 'fa-book' },
+  { id: 'courses', group: 'pages', title: 'Courses', detail: 'Explore courses and learning opportunities', keywords: ['training', 'learn', 'education', 'course', 'skills'], href: '/courses', icon: 'fa-graduation-cap' },
+  { id: 'news', group: 'pages', title: 'News & Updates', detail: 'Jobs, scholarships, internships, fellowships and updates', keywords: ['jobs', 'internships', 'scholarships', 'opportunities', 'fellowships', 'news'], href: '/news', icon: 'fa-newspaper' },
+  { id: 'shop', group: 'pages', title: 'Shop on FOC', detail: 'Explore the FindOneCampus shop', keywords: ['shop', 'store', 'buy', 'shopping', 'gadgets', 'fashion', 'products'], href: '/shop', icon: 'fa-bag-shopping' },
+  { id: 'resources', group: 'pages', title: 'Resources', detail: 'Explore educational resources and useful tools', keywords: ['resources', 'tools', 'articles', 'movies', 'learning'], href: '/resources', icon: 'fa-folder-open' },
+  { id: 'social', group: 'pages', title: 'Boost Your Social Presence', detail: 'Social media growth services', keywords: ['social media', 'followers', 'social growth', 'boost', 'engagement', 'instagram', 'tiktok'], href: '/social-growth', icon: 'fa-rocket' },
+  { id: 'community', group: 'pages', title: 'Community', detail: 'Connect with the campus community', keywords: ['community', 'network', 'connect', 'campus'], href: '/community', icon: 'fa-people-group' },
+  { id: 'about', group: 'pages', title: 'About FindOneCampus', detail: 'Learn about the platform and its mission', keywords: ['about', 'mission', 'what is findonecampus', 'find one campus'], href: '/about', icon: 'fa-circle-info' },
+  { id: 'contact', group: 'pages', title: 'Contact', detail: 'Get in touch with FindOneCampus', keywords: ['contact', 'support', 'help', 'email', 'customer service'], href: '/contact', icon: 'fa-envelope' },
+  { id: 'register', group: 'pages', title: 'Become a Provider', detail: 'Apply to offer your services on the campus', keywords: ['register', 'sign up', 'apply', 'become provider', 'sell services', 'join'], href: '/become-a-provider', icon: 'fa-user-plus' },
+  { id: 'login', group: 'pages', title: 'Provider Login', detail: 'Access your provider account', keywords: ['login', 'sign in', 'account', 'provider dashboard'], href: '/provider-login', icon: 'fa-right-to-bracket' },
+  { id: 'faq', group: 'pages', title: 'Frequently Asked Questions', detail: 'Find answers about membership, verification and the platform', keywords: ['help', 'faq', 'questions', 'verification', 'membership', 'is findonecampus free'], href: '/faq', icon: 'fa-circle-question' },
+]
+
+const STOP_WORDS = new Set(['find', 'me', 'a', 'an', 'the', 'in', 'for', 'near', 'looking', 'please', 'someone', 'who', 'can', 'i', 'need'])
+const BATCH_SIZE = 200
+const CACHE_MS = 5 * 60 * 1000
+
+function normalize(value: unknown) {
+  return String(value ?? '').normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[,;:!?]/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+function wordsFor(query: string) {
+  const words = normalize(query).split(' ').filter(Boolean)
+  const useful = words.filter(word => !STOP_WORDS.has(word))
+  return useful.length ? useful : words
+}
+
+function score(item: SearchItem, query: string) {
+  const words = wordsFor(query)
+  const phrase = words.join(' ')
+  const fields = [
+    { text: normalize(item.title), weight: 100 },
+    { text: normalize(item.detail), weight: 75 },
+    ...item.keywords.map(value => ({ text: normalize(value), weight: 60 })),
+    { text: normalize(item.excerpt), weight: 20 },
+  ]
+
+  if (!words.length || !words.every(word =>
+    fields.some(field => field.text.includes(word))
+  )) return -1
+
+  let total = 0
+  for (const field of fields) {
+    if (field.text === phrase) total += field.weight * 4
+    else if (field.text.startsWith(phrase)) total += field.weight * 2
+    else if (field.text.includes(phrase)) total += field.weight
+  }
+  for (const word of words) {
+    total += Math.max(0, ...fields.map(field =>
+      field.text.includes(word) ? field.weight : 0
+    ))
+  }
+  return total
+}
+
+type Table = 'providers' | 'news_updates' | 'books' | 'courses'
+
+// Read only the public fields already used in the existing website.
+// Pagination avoids silently ignoring older records.
+async function fetchRows<T>(table: Table, columns: string): Promise<T[]> {
+  const all: T[] = []
+  for (let offset = 0; ; offset += BATCH_SIZE) {
+    let request = supabase.from(table).select(columns)
+    if (table === 'providers') request = request.eq('is_approved', true)
+    const { data, error } = await request
+      .order('id', { ascending: true })
+      .range(offset, offset + BATCH_SIZE - 1)
+    if (error) throw error
+    const batch = (data ?? []) as unknown as T[]
+    all.push(...batch)
+    if (batch.length < BATCH_SIZE) break
+  }
+  return all
+}
+
+async function fetchIndex(): Promise<{ items: SearchItem[]; unavailable: Group[] }> {
+  const sources = await Promise.allSettled([
+    fetchRows<Provider>('providers', 'id,full_name,profession,bio,city,country,skills,verification_status,membership')
+      .then(rows => rows.map((p): SearchItem => ({
+        id: String(p.id), group: 'providers', title: p.full_name || 'Provider',
+        detail: [p.profession, p.city, p.country].filter(Boolean).join(' · '),
+        keywords: Array.isArray(p.skills) ? p.skills : [],
+        excerpt: p.bio ?? undefined, href: '/providers/' + p.id,
+        icon: 'fa-user-tie', verified: p.verification_status === 'verified', pro: p.membership === 'pro',
+      }))),
+    fetchRows<News>('news_updates', 'id,title,author,excerpt')
+      .then(rows => rows.map((n): SearchItem => ({
+        id: String(n.id), group: 'news', title: n.title, detail: n.author || 'News & Updates',
+        keywords: [], excerpt: n.excerpt ?? undefined, href: '/news/' + n.id, icon: 'fa-newspaper',
+      }))),
+    fetchRows<Course>('courses', 'id,title,instructor,price')
+      .then(rows => rows.map((c): SearchItem => ({
+        id: String(c.id), group: 'courses', title: c.title,
+        detail: [c.instructor, c.price != null ? '₦' + c.price.toLocaleString('en-NG') : ''].filter(Boolean).join(' · '),
+        keywords: [], href: '/courses/' + c.id, icon: 'fa-graduation-cap',
+      }))),
+    fetchRows<Book>('books', 'id,title,author')
+      .then(rows => rows.map((b): SearchItem => ({
+        id: String(b.id), group: 'books', title: b.title,
+        detail: b.author ? 'By ' + b.author : 'Book',
+        keywords: [], href: '/books/' + b.id, icon: 'fa-book',
+      }))),
+  ])
+
+  const unavailable: Group[] = []
+  const items: SearchItem[] = [...pages]
+  const sourceGroups: Group[] = ['providers', 'news', 'courses', 'books']
+
+  sources.forEach((result, index) => {
+    if (result.status === 'fulfilled') items.push(...result.value)
+    else {
+      unavailable.push(sourceGroups[index])
+      console.error('Search source unavailable:', sourceGroups[index], result.reason)
+    }
+  })
+
+  return { items, unavailable }
+}
+
+// Cache only public search fields, and reuse them between home and results pages.
+let cache: { expires: number; promise: ReturnType<typeof fetchIndex> } | null = null
+
+function getIndex() {
+  if (!cache || cache.expires <= Date.now()) {
+    const entry = { expires: Date.now() + CACHE_MS, promise: fetchIndex() }
+    cache = entry
+    void entry.promise.then(result => {
+      if (result.unavailable.length && cache === entry) cache = null
+    }).catch(() => {
+      if (cache === entry) cache = null
+    })
+  }
+  return cache.promise
+}
+
+function rank(items: SearchItem[], query: string) {
+  return items.map(item => ({ item, score: score(item, query) }))
+    .filter(result => result.score >= 0)
+    .sort((a, b) => {
+      const groupOrder = groups.findIndex(g => g.id === a.item.group)
+        - groups.findIndex(g => g.id === b.item.group)
+      if (groupOrder) return groupOrder
+
+      if (a.item.group === 'providers') {
+        const verified = Number(Boolean(b.item.verified)) - Number(Boolean(a.item.verified))
+        if (verified) return verified
+      }
+
+      const relevance = b.score - a.score
+      if (relevance) return relevance
+
+      return Number(Boolean(b.item.pro)) - Number(Boolean(a.item.pro))
+        || a.item.title.localeCompare(b.item.title)
+    }).map(result => result.item)
+}
+
+function ResultRow({ item }: { item: SearchItem }) {
+  return (
+    <Link href={item.href} className="flex items-start sm:items-center gap-3 p-3 sm:p-4 rounded-xl hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition group">
+      <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center font-semibold text-sm ${item.group === 'providers' ? 'bg-gradient-to-br from-primary to-accent text-white' : 'bg-paper border border-black/5 text-primary'}`}>
+        {item.group === 'providers'
+          ? item.title.charAt(0).toUpperCase()
+          : <i className={`fas ${item.icon}`} aria-hidden="true" />}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-medium flex flex-wrap items-center gap-1.5">
+          {item.title}
+          {item.verified && <i className="fas fa-check-circle text-blue-500 text-xs" title="Verified provider" aria-label="Verified provider" />}
+          {item.pro && <span className="text-[9px] bg-accent/15 text-accent font-bold px-1.5 py-0.5 rounded uppercase">Pro</span>}
+        </div>
+        <div className="text-xs text-muted mt-1">{item.detail}</div>
+        {item.group === 'news' && item.excerpt && <div className="text-xs text-muted line-clamp-2 mt-1">{item.excerpt}</div>}
+      </div>
+      <i className="fas fa-arrow-right text-xs text-muted mt-2 sm:mt-0" aria-hidden="true" />
+    </Link>
+  )
+}
+
+export default function HomeSearch({
+  initialQuery = '',
+  fullPage = false,
+}: {
+  initialQuery?: string
+  fullPage?: boolean
+}) {
+  const [query, setQuery] = useState(initialQuery)
+  const [previewOpen, setPreviewOpen] = useState(Boolean(normalize(initialQuery)))
+  const searchRef = useRef<HTMLDivElement>(null)
+  const [results, setResults] = useState<SearchItem[] | null>(null)
+  const [unavailable, setUnavailable] = useState<Group[]>([])
+  const [loading, setLoading] = useState(Boolean(normalize(initialQuery)))
+  const [filter, setFilter] = useState<Filter>('all')
+  const [limits, setLimits] = useState<Partial<Record<Group, number>>>({})
   const router = useRouter()
+  const resultURL = '/search?q=' + encodeURIComponent(query.trim())
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (query.trim()) { router.push(`/providers?search=${encodeURIComponent(query.trim())}`) }
+  function updateQuery(value: string) {
+    setPreviewOpen(Boolean(normalize(value)))
+    if (query === value) return
+    setQuery(value)
+    setResults(null)
+    setUnavailable([])
+    setLoading(Boolean(normalize(value)))
+    setFilter('all')
+    setLimits({})
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (query.trim()) router.push(resultURL)
   }
 
   useEffect(() => {
-    const fetchResults = async () => {
-      if (query.trim().length < 1) { setResults(null); setLoading(false); return }
-      setLoading(true)
-      const q = query.trim().toLowerCase()
+    if (!normalize(query)) return
+    let active = true
+
+    const timer = setTimeout(async () => {
       try {
-        const [providersRes, booksRes, coursesRes] = await Promise.all([
-          supabase.from('providers').select('*').eq('is_approved', true).order('created_at', { ascending: false }).limit(100),
-          supabase.from('books').select('*').order('created_at', { ascending: false }).limit(20),
-          supabase.from('courses').select('*').order('created_at', { ascending: false }).limit(20),
-        ])
+        const index = await getIndex()
+        if (active) {
+          setResults(rank(index.items, query))
+          setUnavailable(index.unavailable)
+        }
+      } catch (error) {
+        console.error('Global search failed:', error)
+        if (active) {
+          setResults(rank(pages, query))
+          setUnavailable(['providers', 'news', 'courses', 'books'])
+        }
+      } finally {
+        if (active) setLoading(false)
+      }
+    }, 250)
 
-        const filteredProviders = (providersRes.data || []).filter((p: any) => Object.values(p).some((val: any) => String(val || '').toLowerCase().includes(q))).sort((a: any, b: any) => {
-          const aScore = (a.verification_status === 'verified' ? 2 : 0) + (a.membership === 'pro' ? 1 : 0)
-          const bScore = (b.verification_status === 'verified' ? 2 : 0) + (b.membership === 'pro' ? 1 : 0)
-          return bScore - aScore
-        }).slice(0, 3)
-
-        const filteredBooks = (booksRes.data || []).filter((b: any) => Object.values(b).some((val: any) => String(val || '').toLowerCase().includes(q))).slice(0, 3)
-        const filteredCourses = (coursesRes.data || []).filter((c: any) => Object.values(c).some((val: any) => String(val || '').toLowerCase().includes(q))).slice(0, 3)
-
-        setResults({ providers: filteredProviders, books: filteredBooks, courses: filteredCourses })
-      } catch (error) { console.error('Search error:', error) } finally { setLoading(false) }
+    return () => {
+      active = false
+      clearTimeout(timer)
     }
-    const timer = setTimeout(fetchResults, 250)
-    return () => clearTimeout(timer)
   }, [query])
 
-  const quickSearch = (term: string) => setQuery(term)
-  const hasResults = results && (results.providers.length > 0 || results.books.length > 0 || results.courses.length > 0)
+  // Dismiss the homepage preview without clearing the current search.
+  useEffect(() => {
+    if (fullPage || !previewOpen) return
+
+    function handleOutsideClick(event: PointerEvent) {
+      if (event.target instanceof Node && !searchRef.current?.contains(event.target)) {
+        setPreviewOpen(false)
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setPreviewOpen(false)
+    }
+
+    document.addEventListener('pointerdown', handleOutsideClick)
+    document.addEventListener('keydown', handleEscape)
+
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsideClick)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [previewOpen, fullPage])
+
+  const matched = results ?? []
+  const activeGroups = filter === 'all' ? groups : groups.filter(group => group.id === filter)
+  const countFor = (group: Group) => matched.filter(item => item.group === group).length
 
   return (
-    <div className="relative max-w-3xl mx-auto">
-      <form onSubmit={handleSearchSubmit} className="relative flex items-center bg-white border border-black/10 rounded-full shadow-[0_20px_60px_-20px_rgba(0,0,0,0.15)] focus-within:border-primary focus-within:shadow-[0_20px_60px_-20px_rgba(193,18,31,0.25)] transition-all overflow-hidden">
-        <i className={`fas ${loading ? 'fa-spinner fa-spin' : 'fa-search'} absolute left-7 text-muted pointer-events-none`}></i>
-        <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search providers, books, courses..." className="w-full bg-transparent pl-16 pr-4 py-6 text-lg focus:outline-none" />
-        <div className="pr-2"><button type="submit" className="btn-primary !py-3.5 !px-6 text-sm whitespace-nowrap"><span>Search</span></button></div>
+    <div ref={searchRef} className={fullPage ? 'relative max-w-5xl mx-auto' : 'relative max-w-3xl mx-auto'}>
+      {fullPage && (
+        <div className="flex justify-end mb-3">
+          <Link href="/" aria-label="Close search and return to homepage"
+            className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2.5 text-sm font-medium text-ink hover:bg-primary/10 transition">
+            <i className="fas fa-times" aria-hidden="true" />
+            Close search
+          </Link>
+        </div>
+      )}
+      <form onSubmit={submit} className="relative flex items-center bg-white border border-black/10 rounded-full shadow-[0_20px_60px_-20px_rgba(0,0,0,0.15)] focus-within:border-primary focus-within:shadow-[0_20px_60px_-20px_rgba(193,18,31,0.25)] transition-all overflow-hidden">
+        <i aria-hidden="true" className={`fas ${loading ? 'fa-spinner fa-spin' : 'fa-search'} absolute left-4 sm:left-7 text-muted pointer-events-none`} />
+        <input type="search" aria-label="Search the entire campus" value={query} onChange={e => updateQuery(e.target.value)}
+          onFocus={() => { if (normalize(query)) setPreviewOpen(true) }}
+          placeholder="Search the campus..." className="w-full min-w-0 bg-transparent pl-11 sm:pl-16 pr-2 sm:pr-4 py-4 sm:py-6 text-sm sm:text-lg focus:outline-none" />
+        <div className="pr-2">
+          <button type="submit" className="btn-primary !py-3 sm:!py-3.5 !px-4 sm:!px-6 text-sm whitespace-nowrap"><span>Search</span></button>
+        </div>
       </form>
+
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2 text-sm">
         <span className="text-muted mr-2">Try:</span>
-        <button onClick={() => quickSearch('strategist')} className="px-3 py-1.5 rounded-full bg-paper border border-black/5 hover:border-primary/30 hover:text-primary transition">strategist</button>
-        <button onClick={() => quickSearch('python')} className="px-3 py-1.5 rounded-full bg-paper border border-black/5 hover:border-primary/30 hover:text-primary transition">python</button>
-        <button onClick={() => quickSearch('productivity')} className="px-3 py-1.5 rounded-full bg-paper border border-black/5 hover:border-primary/30 hover:text-primary transition">productivity</button>
-        <button onClick={() => quickSearch('design')} className="px-3 py-1.5 rounded-full bg-paper border border-black/5 hover:border-primary/30 hover:text-primary transition">design</button>
+        {['strategist', 'python', 'scholarships', 'design', 'social growth'].map(term => (
+          <button key={term} type="button" onClick={() => updateQuery(term)}
+            className="px-3 py-1.5 rounded-full bg-paper border border-black/5 hover:border-primary/30 hover:text-primary transition">{term}</button>
+        ))}
       </div>
-      {hasResults && (
-        <div className="absolute mt-4 bg-white rounded-2xl shadow-2xl border border-black/5 overflow-hidden text-left w-full z-50 max-h-[70vh] overflow-y-auto">
-          {results!.providers.length > 0 && (
-            <div className="p-3">
-              <div className="px-3 py-2 text-xs text-muted uppercase tracking-wider">Providers & Services</div>
-              {results!.providers.map((p: any) => (
-                <Link href={`/providers/${p.id}`} key={p.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-paper transition cursor-pointer">
-                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white font-semibold text-sm">{p.full_name?.charAt(0) || p.name?.charAt(0) || 'P'}</div>
-                  <div className="flex-1">
-                    <div className="text-sm font-medium flex items-center gap-1.5">
-                      {p.full_name || p.name}
-                      {p.verification_status === 'verified' && <i className="fas fa-check-circle text-blue-500 text-xs"></i>}
-                      {p.membership === 'pro' && <span className="text-[9px] bg-accent/15 text-accent font-bold px-1.5 py-0.5 rounded uppercase">Pro</span>}
-                    </div>
-                    <div className="text-xs text-muted">{p.profession || p.service || 'Provider'}</div>
-                  </div>
-                  <i className="fas fa-arrow-right text-xs text-muted"></i>
-                </Link>
+
+      {fullPage && loading && <p className="text-muted text-sm mt-8 text-center" role="status">Searching the campus…</p>}
+
+      {results && (fullPage || previewOpen) && (
+        <div className={fullPage
+          ? 'mt-8 text-left space-y-5'
+          : 'relative mt-4 bg-white rounded-2xl shadow-2xl border border-black/5 text-left w-full z-50 max-h-[70vh] overflow-y-auto'}>
+          <div className={`px-4 py-3 flex items-center justify-between gap-2 border-b border-black/5 ${fullPage ? '' : 'sticky top-0 z-10 bg-white'}`}>
+            <p className="text-sm text-muted" role="status">{matched.length} {matched.length === 1 ? 'result' : 'results'} found</p>
+            {!fullPage && (
+              <div className="flex items-center gap-3">
+                {matched.length > 0 && <Link href={resultURL} className="text-primary text-xs sm:text-sm font-medium hover:underline">View all results</Link>}
+                <button type="button" onClick={() => setPreviewOpen(false)}
+                  aria-label="Close search results" title="Close search results"
+                  className="w-10 h-10 shrink-0 rounded-full border border-black/10 bg-paper text-ink flex items-center justify-center hover:text-primary transition">
+                  <i className="fas fa-times" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {fullPage && matched.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}
+                className={`px-4 py-2 rounded-full border text-sm ${filter === 'all' ? 'bg-primary text-white border-primary' : 'bg-paper border-black/10 text-ink'}`}>All ({matched.length})</button>
+              {groups.filter(g => countFor(g.id) > 0).map(g => (
+                <button key={g.id} type="button" aria-pressed={filter === g.id} onClick={() => setFilter(g.id)}
+                  className={`px-4 py-2 rounded-full border text-sm ${filter === g.id ? 'bg-primary text-white border-primary' : 'bg-paper border-black/10 text-ink'}`}>
+                  {g.label} ({countFor(g.id)})
+                </button>
               ))}
             </div>
           )}
-          {results!.books.length > 0 && (
-            <div className="p-3 border-t border-black/5">
-              <div className="px-3 py-2 text-xs text-muted uppercase tracking-wider">Books</div>
-              {results!.books.map((b: any) => (
-                <Link href={`/books`} key={b.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-paper transition cursor-pointer">
-                  <div className="w-8 h-10 rounded bg-ink flex items-center justify-center text-white text-xs"><i className="fas fa-book"></i></div>
-                  <div className="flex-1"><div className="text-sm font-medium">{b.title}</div><div className="text-xs text-muted">by {b.author}</div></div>
-                  <i className="fas fa-arrow-right text-xs text-muted"></i>
-                </Link>
-              ))}
+
+          {unavailable.length > 0 && (
+            <p className="text-sm text-muted px-4 py-3">Some results could not be loaded: {groups.filter(g => unavailable.includes(g.id)).map(g => g.label).join(', ')}.</p>
+          )}
+
+          {matched.length === 0 && (
+            <div className="p-6 text-center text-sm text-muted">
+              No matching results. Try another name, skill, title or keyword.
             </div>
           )}
-          {results!.courses.length > 0 && (
-            <div className="p-3 border-t border-black/5">
-              <div className="px-3 py-2 text-xs text-muted uppercase tracking-wider">Courses</div>
-              {results!.courses.map((c: any) => (
-                <Link href={`/courses`} key={c.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-paper transition cursor-pointer">
-                  <div className="w-10 h-10 rounded-lg bg-accent/20 flex items-center justify-center text-accent"><i className="fas fa-graduation-cap text-sm"></i></div>
-                  <div className="flex-1"><div className="text-sm font-medium">{c.title}</div><div className="text-xs text-muted">{c.instructor} {c.price ? `• ₦${c.price.toLocaleString()}` : ''}</div></div>
-                  <i className="fas fa-arrow-right text-xs text-muted"></i>
-                </Link>
-              ))}
-            </div>
+
+          {activeGroups.map(group => {
+            const items = matched.filter(item => item.group === group.id)
+            const initialLimit = fullPage ? 20 : group.id === 'providers' ? 10 : 4
+            const limit = limits[group.id] ?? initialLimit
+            if (!items.length) return null
+
+            return (
+              <section key={group.id} className={fullPage ? 'premium-card bg-white rounded-2xl p-3 sm:p-5' : 'p-3 border-b border-black/5 last:border-b-0'}>
+                <div className="px-3 py-2 flex items-center justify-between gap-2">
+                  <h2 className={fullPage ? 'serif text-2xl' : 'text-xs text-muted uppercase tracking-wider'}>{group.label}</h2>
+                  <span className="text-xs text-muted">{items.length} found</span>
+                </div>
+                {items.slice(0, limit).map(item => <ResultRow key={item.group + ':' + item.id} item={item} />)}
+                {items.length > limit && <button type="button"
+                  className="w-full mt-2 py-3 rounded-xl border border-black/10 text-sm font-medium text-primary hover:bg-primary/10 transition"
+                  onClick={() => setLimits(previous => ({ ...previous, [group.id]: limit + initialLimit }))}>
+                  Show more ({items.length - limit} remaining)
+                </button>}
+              </section>
+            )
+          })}
+
+          {!fullPage && matched.length > 0 && (
+            <Link href={resultURL} className="block text-center p-4 text-sm font-semibold text-primary hover:underline">
+              View all campus search results <i className="fas fa-arrow-right ml-1 text-xs" aria-hidden="true" />
+            </Link>
           )}
         </div>
       )}
