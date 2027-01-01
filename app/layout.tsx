@@ -1,3 +1,4 @@
+import CampusPageAds from '@/components/CampusPageAds'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 
@@ -392,6 +393,7 @@ export default function RootLayout({
               DYNAMIC PAGE CONTENT
           ========================================== */}
 
+          <CampusPageAds />
           {children}
         </main>
 

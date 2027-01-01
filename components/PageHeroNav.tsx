@@ -21,6 +21,7 @@ interface NavItem {
 // =====================================================
 
 const navItems: NavItem[] = [
+  { href: "/saved", label: "Saved items", icon: "fa-bookmark", bg: "bg-slate-700 text-white" },
   {
     href: '/',
     label: 'Home',
@@ -329,6 +330,7 @@ export default function PageHeroNav() {
     }
   }, [menuOpen, floating])
 
+  if(pathname.startsWith("/dashboard/admin")||pathname==="/admin-login")return null;
   return (
     <>
       <style jsx global>{`

@@ -1654,3 +1654,9 @@ html[data-theme="dark"]
 footer .animate-ping {
   animation: none;
 }
+
+/* FOC platform refinement */
+:where(a,button,input,textarea,select):focus-visible{outline:2px solid var(--primary,#c1121f);outline-offset:3px;}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important;}.reveal{opacity:1!important;transform:none!important;}}
+body:has(.foc-admin-shell) .foc-announcement{display:none;}
+body:has(.foc-admin-shell) > footer{display:none;}

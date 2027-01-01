@@ -180,6 +180,7 @@ export default function Footer() {
           <div className="md:col-span-3 lg:col-span-3">
             <h4 className="font-semibold mb-5 text-sm text-white tracking-wider">Legal & Help</h4>
             <ul className="space-y-3 text-sm text-gray-400">
+              <li><Link href="/advertise" className="hover:text-white transition">Advertise with us</Link></li>
               <li><Link href="/contact" className="hover:text-white transition">Contact</Link></li>
               <li><Link href="/community" className="hover:text-white transition">Community</Link></li>
               <li><Link href="/faq" className="hover:text-white transition">FAQ</Link></li>

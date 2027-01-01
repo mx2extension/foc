@@ -1,4 +1,7 @@
 'use client'
+import ProPromotionKit from '@/components/ProPromotionKit'
+import { isActivePro } from '@/lib/active-pro'
+import { availabilityOptions } from '@/lib/platform-options'
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
@@ -55,6 +58,7 @@ export default function ProviderDashboard() {
           long_description: data.long_description || '',
           linkedin: data.social_links?.linkedin || '', twitter: data.social_links?.twitter || '', 
           tiktok: data.social_links?.tiktok || '', instagram: data.social_links?.instagram || '', portfolio: data.social_links?.portfolio || '',
+          availability: data.availability || 'Not specified',
           internship_role: data.internship_role || '',
           internship_pitch: data.internship_pitch || ''
         })
@@ -318,7 +322,7 @@ export default function ProviderDashboard() {
       ctx.font = 'bold 13px system-ui, sans-serif'
       ctx.fillText('FINDONECAMPUS', sealX, sealY - 10)
       ctx.font = 'bold 16px Georgia, serif'
-      ctx.fillText(provider.membership === 'pro' ? 'PRO LISTING' : 'ACTIVE', sealX, sealY + 10)
+      ctx.fillText(isActivePro(provider) ? 'PRO LISTING' : 'ACTIVE', sealX, sealY + 10)
       ctx.font = '11px system-ui, sans-serif'
       ctx.fillText('DIRECTORY', sealX, sealY + 26)
       ctx.restore()
@@ -449,6 +453,7 @@ export default function ProviderDashboard() {
       skills: form.skills.split(',').map((s: string) => s.trim()), whatsapp: form.whatsapp, country: form.country, city: form.city,
       education_level: form.education_level, school: form.school, long_description: form.long_description,
       social_links: { linkedin: form.linkedin, twitter: form.twitter, tiktok: form.tiktok, instagram: form.instagram, portfolio: form.portfolio },
+      availability: availabilityOptions.includes(form.availability) ? form.availability : "Not specified",
       internship_role: form.internship_role, internship_pitch: form.internship_pitch
     }).eq('id', provider.id)
     if (!error) showToast('Profile updated successfully!', 'success')
@@ -522,7 +527,7 @@ export default function ProviderDashboard() {
   }
 
   const handleLogout = () => { localStorage.removeItem('foc_provider'); router.push('/') }
-  const handleSocialClick = (e: React.MouseEvent) => { if (provider.membership !== 'pro') { e.preventDefault(); showToast('Upgrade to Pro to add this social link.', 'info') } }
+  const handleSocialClick = (e: React.MouseEvent) => { if (!isActivePro(provider)) { e.preventDefault(); showToast('Upgrade to Pro to add this social link.', 'info') } }
 
   const copyProfileLink = () => {
     const url = `${origin}/providers/${provider.id}`
@@ -801,7 +806,7 @@ export default function ProviderDashboard() {
           </div>
           <div className="md:border-l md:border-black/10 md:pl-8">
             <h2 className="text-xl font-semibold mb-4">Membership Plan</h2>
-            {provider.membership === 'pro' ? (
+            {isActivePro(provider) ? (
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <span className="px-3 py-1.5 rounded-full text-sm font-bold bg-accent text-white uppercase">Pro Member</span>
@@ -812,7 +817,7 @@ export default function ProviderDashboard() {
             ) : (
               <div>
                 <span className="px-3 py-1.5 rounded-full text-sm font-medium bg-gray-200 text-gray-800 mb-4 inline-block">Free Member</span>
-                <p className="text-sm text-muted mb-4">Upgrade to Pro to unlock Twitter, Instagram, TikTok links, rank higher, add a detailed bio, and access the Pro Library.</p>
+                <p className="text-sm text-muted mb-4">Upgrade to Pro to unlock Twitter, Instagram, TikTok links, rank higher, add a detailed bio, access the Pro Library, and create promotional flyers and business cards.</p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
                   <button type="button" onClick={() => setSelectedPlan({ months: 1, price: 3700 })} className={`py-3 px-2 rounded-xl text-xs font-medium transition ${selectedPlan.months === 1 ? 'bg-ink text-white' : 'bg-white border border-black/5 text-muted'}`}>1 Month<br/>₦3,700</button>
                   <button type="button" onClick={() => setSelectedPlan({ months: 3, price: 7200 })} className={`py-3 px-2 rounded-xl text-xs font-medium transition ${selectedPlan.months === 3 ? 'bg-ink text-white' : 'bg-white border border-black/5 text-muted'}`}>3 Months<br/>₦7,200</button>
@@ -828,7 +833,11 @@ export default function ProviderDashboard() {
         </div>
       </div>
 
+      <ProPromotionKit provider={provider} />
+
       <form onSubmit={handleUpdate} className="premium-card p-8 space-y-6">
+        <label className="block text-sm font-medium">Work availability<select className="form-input mt-2" value={form.availability || "Not specified"} onChange={e=>setForm({...form,availability:e.target.value})}>{availabilityOptions.map(value=><option key={value}>{value}</option>)}</select></label>
+        <p className="text-xs text-muted">Availability is displayed on your profile. For disability inclusion requests or badge removal, <a href="/contact" className="text-primary underline">contact our team</a>.</p>
         <div className="grid sm:grid-cols-3 gap-5">
           <div>
             <label className="text-sm font-medium mb-2 block">Full Name</label>
@@ -867,9 +876,9 @@ export default function ProviderDashboard() {
         <div>
           <div className="flex items-center justify-between mb-2">
             <label className="text-sm font-medium">Detailed Experience / Longer Bio</label>
-            {provider.membership !== 'pro' && <span className="text-[10px] px-2 py-1 bg-accent/15 text-accent rounded-full font-bold uppercase">Pro Only</span>}
+            {!isActivePro(provider) && <span className="text-[10px] px-2 py-1 bg-accent/15 text-accent rounded-full font-bold uppercase">Pro Only</span>}
           </div>
-          <textarea rows={5} value={form.long_description || ''} onChange={e => setForm({...form, long_description: e.target.value})} className="form-input disabled:opacity-50 disabled:cursor-not-allowed" placeholder="Describe your past projects, years of experience, and achievements in detail..." disabled={provider.membership !== 'pro'} onClick={handleSocialClick}></textarea>
+          <textarea rows={5} value={form.long_description || ''} onChange={e => setForm({...form, long_description: e.target.value})} className="form-input disabled:opacity-50 disabled:cursor-not-allowed" placeholder="Describe your past projects, years of experience, and achievements in detail..." disabled={!isActivePro(provider)} onClick={handleSocialClick}></textarea>
         </div>
 
         <div><label className="text-sm font-medium mb-2 block">Skills (comma separated)</label><input value={form.skills || ''} onChange={e => setForm({...form, skills: e.target.value})} className="form-input" /></div>
@@ -904,7 +913,7 @@ export default function ProviderDashboard() {
         <div className="pt-4 border-t border-black/5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold text-ink/80">Other Social Links</h3>
-            {provider.membership !== 'pro' && <span className="text-[10px] px-2 py-1 bg-accent/15 text-accent rounded-full font-bold uppercase">Pro Only</span>}
+            {!isActivePro(provider) && <span className="text-[10px] px-2 py-1 bg-accent/15 text-accent rounded-full font-bold uppercase">Pro Only</span>}
           </div>
           <div className="space-y-4">
             <div>
@@ -914,7 +923,7 @@ export default function ProviderDashboard() {
                 onChange={e => setForm({...form, twitter: e.target.value})} 
                 className="form-input disabled:opacity-50 disabled:cursor-not-allowed" 
                 placeholder="Twitter / X URL" 
-                disabled={provider.membership !== 'pro'} 
+                disabled={!isActivePro(provider)} 
                 onClick={handleSocialClick} 
               />
             </div>
@@ -925,7 +934,7 @@ export default function ProviderDashboard() {
                 onChange={e => setForm({...form, instagram: e.target.value})} 
                 className="form-input disabled:opacity-50 disabled:cursor-not-allowed" 
                 placeholder="Instagram URL" 
-                disabled={provider.membership !== 'pro'} 
+                disabled={!isActivePro(provider)} 
                 onClick={handleSocialClick} 
               />
             </div>
@@ -936,7 +945,7 @@ export default function ProviderDashboard() {
                 onChange={e => setForm({...form, tiktok: e.target.value})} 
                 className="form-input disabled:opacity-50 disabled:cursor-not-allowed" 
                 placeholder="TikTok URL" 
-                disabled={provider.membership !== 'pro'} 
+                disabled={!isActivePro(provider)} 
                 onClick={handleSocialClick} 
               />
             </div>
@@ -947,7 +956,7 @@ export default function ProviderDashboard() {
                 onChange={e => setForm({...form, portfolio: e.target.value})} 
                 className="form-input disabled:opacity-50 disabled:cursor-not-allowed" 
                 placeholder="Portfolio Website URL" 
-                disabled={provider.membership !== 'pro'} 
+                disabled={!isActivePro(provider)} 
                 onClick={handleSocialClick} 
               />
             </div>

@@ -1,0 +1,2 @@
+export const availabilityOptions = ['Not specified','Available for work','Open to remote work','Open to freelance projects','Open to full-time employment','Currently unavailable'] as const
+export const adPlacements = [ ['home_featured','Homepage'], ['providers_top','Providers'], ['books_top','Books'], ['courses_top','Courses'], ['toolkit_top','Campus Toolkit'], ['resources_top','Resource Centre'], ['shop_top','International shop'], ['cart_top','Legacy shop cart'] ] as const

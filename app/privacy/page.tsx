@@ -26,6 +26,7 @@ export default function PrivacyPolicy() {
       </h1>
 
       <div className="space-y-8 text-ink/75 leading-relaxed text-sm sm:text-base">
+        <section><h2 className="serif text-2xl text-ink mb-3">Voluntary disability inclusion and discovery features</h2><p className="mb-3">If a provider voluntarily requests disability inclusion, we retain a private request linked to their existing provider profile and review it in our administrator dashboard. An approved public badge is displayed only with separate consent. We do not request medical records. Contact our team to withdraw the request and remove the badge.</p><p className="mb-3">Saved items and recently viewed profiles and publications are stored in the visitor’s browser and can be removed from Saved items. Submitted search queries are classified into broad topics before sending a category count; the search insights feature does not send the original query or store personal identifiers. Provider reports use our existing contact inbox and are not published.</p></section>
         <p className="text-sm text-muted">Last updated: {lastUpdated}</p>
         <nav aria-label="On this page" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
           <h2 className="font-semibold text-ink mb-3">On this page</h2>

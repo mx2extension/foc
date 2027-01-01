@@ -1,5 +1,9 @@
+import ShopAd from '@/components/ShopAd'
+import HomeCatalogueGrid from '@/components/HomeCatalogueGrid'
 import Hero from '@/components/Hero'
-import Globe from '@/components/Globe'
+import CampusReach from '@/components/CampusReach'
+import { readCampusSearchActivity } from '@/lib/campus-reach'
+import { isActivePro } from '@/lib/active-pro'
 import HomeSearch from '@/components/HomeSearch'
 import ProviderCard from '@/components/ProviderCard'
 import BookCover from '@/components/BookCover'
@@ -101,18 +105,17 @@ function OpportunityPhone() {
 
 export default async function Home() {
   // 1. Run database queries concurrently
-  const [providersRes, newsRes, coursesRes, booksRes] = await Promise.all([
-    supabase.from('providers').select('*').eq('is_approved', true),
+  const [providersRes, newsRes, coursesRes, booksRes, searchActivity] = await Promise.all([
+    supabase.from('providers').select('*', { count: 'exact' }).eq('is_approved', true),
     supabase.from('news_updates').select('*').order('created_at', { ascending: false }).limit(3),
-    supabase.from('courses').select('id,title,instructor,description,price,difficulty,duration,lessons,image_url').order('created_at', { ascending: false }).order('id').limit(4),
-    supabase.from('books').select('id,title,author,description,price,cover_config').order('created_at', { ascending: false }).order('id').limit(4)
+    supabase.from('courses').select('id', { count: 'exact', head: true }),
+    supabase.from('books').select('id', { count: 'exact', head: true }),
+    readCampusSearchActivity()
   ])
 
   // 2. Extract data safely
   const allProviders = providersRes.data || []
   const latestNews = newsRes.data || []
-  const latestCourses = (coursesRes.data ?? []) as unknown as Course[]
-  const latestBooks = (booksRes.data ?? []) as unknown as Book[]
   const homepageTools = ['cv-builder', 'business-card', 'invoice-generator', 'letterhead']
     .map(slug => tools.find(tool => tool.slug === slug))
     .filter((tool): tool is (typeof tools)[number] => Boolean(tool))
@@ -124,7 +127,7 @@ export default async function Home() {
   const featuredProviders = allProviders
     .map((provider: any) => ({
       provider,
-      score: (provider.verification_status === 'verified' ? 2 : 0) + (provider.membership === 'pro' ? 1 : 0),
+      score: (provider.verification_status === 'verified' ? 2 : 0) + (isActivePro(provider) ? 1 : 0),
       tieBreaker: Math.random(),
     }))
     .sort((a, b) => b.score - a.score || a.tieBreaker - b.tieBreaker)
@@ -237,50 +240,7 @@ export default async function Home() {
             </Link></div>
           </div>
 
-          {latestCourses.length > 0 ? (
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-              {latestCourses.map(course => (
-                <Link key={course.id} href={`/courses/${course.id}`} className="premium-card group flex flex-col min-w-0 h-full p-3 sm:p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                    <span className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                      <i className="fas fa-graduation-cap" aria-hidden="true" />
-                    </span>
-                    {course.difficulty && <span className="text-[10px] sm:text-xs font-medium text-muted">{course.difficulty}</span>}
-                  </div>
-                  {course.image_url && (
-                    <div className="bg-paper rounded-lg overflow-hidden mb-3 aspect-[4/3] flex items-center justify-center p-2">
-
-                      <img
-                        src={course.image_url}
-                        alt={course.title}
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain"
-                      />
-
-                    </div>
-                  )}
-
-                  <h3 className="font-semibold text-base sm:text-lg leading-snug group-hover:text-primary transition break-words">{course.title}</h3>
-                  {course.instructor && <p className="text-xs text-muted mt-1.5 break-words">{course.instructor}</p>}
-                  {course.description && <p className="text-xs sm:text-sm text-muted leading-relaxed line-clamp-2 mt-3">{course.description}</p>}
-                  <div className="mt-auto pt-4">
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] sm:text-xs text-muted mb-3">
-                      {course.duration && <span><i className="fas fa-clock mr-1" aria-hidden="true" />{course.duration}</span>}
-                      {course.lessons != null && <span>{course.lessons} lessons</span>}
-                    </div>
-                    <div className="flex items-center justify-between gap-2 border-t border-black/10 pt-3">
-                      <span className="font-semibold text-primary text-sm break-words">{displayPrice(course.price)}</span>
-                      <i className="fas fa-arrow-right text-primary text-xs shrink-0" aria-hidden="true" />
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <p className="text-center text-muted py-10">{coursesRes.error ? 'Courses are temporarily unavailable.' : 'No courses available yet.'}</p>
-          )}
+          <HomeCatalogueGrid kind="courses" />
 
           <div className="mt-6 text-center md:hidden">
             <Link href="/courses" className="btn-secondary !py-3 !px-5 text-sm">View all courses <i className="fas fa-arrow-right text-xs" aria-hidden="true" /></Link>
@@ -304,25 +264,7 @@ export default async function Home() {
             </Link></div>
           </div>
 
-          {latestBooks.length > 0 ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-              {latestBooks.map(book => (
-                <Link key={book.id} href={`/books/${book.id}`} className="premium-card p-2.5 sm:p-4 flex flex-col h-full min-w-0 group">
-                  <BookCover book={book} />
-                  <div className="flex flex-col flex-1 px-1 pt-3 sm:pt-4">
-                    <h3 className="font-semibold text-sm sm:text-lg leading-snug group-hover:text-primary transition break-words">{book.title}</h3>
-                    {book.author && <p className="text-xs sm:text-sm text-muted mt-1 break-words">{book.author}</p>}
-                    <div className="flex items-center justify-between gap-2 mt-auto pt-4">
-                      <span className="font-semibold text-primary text-sm break-words">{displayPrice(book.price)}</span>
-                      <i className="fas fa-arrow-right text-xs text-primary shrink-0" aria-hidden="true" />
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <p className="text-center text-muted py-10">{booksRes.error ? 'Books are temporarily unavailable.' : 'No books available yet.'}</p>
-          )}
+          <HomeCatalogueGrid kind="books" />
 
           <div className="mt-6 text-center md:hidden">
             <Link href="/books" className="btn-secondary !py-3 !px-5 text-sm">View all books <i className="fas fa-arrow-right text-xs" aria-hidden="true" /></Link>
@@ -404,6 +346,7 @@ export default async function Home() {
         </div>
       </section>
 
+      <ShopAd placement="home_featured" />
       {/* ADVERTISING — compact interlude after resources, not a competing hero */}
       <aside aria-label="Advertise on FindOneCampus" className="py-6 sm:py-8" style={{ background: 'var(--surface)' }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
@@ -414,15 +357,13 @@ export default async function Home() {
               <h3 className="serif text-2xl sm:text-3xl mb-2" style={{ color: '#FFFFFF' }}>Reach a global audience</h3>
               <p className="text-sm sm:text-base" style={{ color: '#D0D1D5' }}>Advertise your business, course or product to learners and professionals on FindOneCampus.</p>
             </div>
-            <a
-              href="https://wa.me/2348149193063?text=I%20want%20to%20run%20an%20ad%20on%20FindOneCampus"
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/advertise"
               className="relative self-start md:self-auto inline-flex justify-center items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0 min-h-11"
               style={{ background: '#FFFFFF', color: '#17191D' }}
             >
-              <i className="fab fa-whatsapp text-green-700" aria-hidden="true" /> Run an Ad
-            </a>
+              <i className="fas fa-bullhorn text-primary" aria-hidden="true" /> Run an Ad
+            </Link>
           </div>
         </div>
       </aside>
@@ -523,7 +464,7 @@ export default async function Home() {
             </div>
             
             <div className="relative reveal reveal-delay-2">
-              <Globe />
+              <CampusReach providers={providersRes.error ? null : allProviders} totalProviders={providersRes.count} books={booksRes.error ? null : booksRes.count} courses={coursesRes.error ? null : coursesRes.count} searches={searchActivity} />
             </div>
           </div>
         </div>

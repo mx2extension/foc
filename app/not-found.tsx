@@ -1,0 +1,2 @@
+import Link from 'next/link'
+export default function NotFound(){return <main className="max-w-xl mx-auto px-6 py-24 sm:py-32"><p className="text-primary font-semibold text-sm mb-3">404</p><h1 className="serif text-4xl sm:text-6xl mb-5">This page is unavailable.</h1><p className="text-muted mb-8">The link may have changed, or the publication or profile may no longer be listed.</p><div className="flex flex-wrap gap-3"><Link className="btn-primary" href="/">Go home</Link><Link className="btn-secondary" href="/search">Search the campus</Link></div></main>}

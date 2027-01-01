@@ -164,6 +164,8 @@ export default function BecomeProvider() {
   const stepHeadingRef = useRef<HTMLDivElement>(null)
   const previousStepRef = useRef(step)
 
+  const [inclusionRequested, setInclusionRequested] = useState(false)
+  const [inclusionConsent, setInclusionConsent] = useState(false)
   const [form, setForm] = useState({
     full_name: '',
     email: '',
@@ -576,7 +578,8 @@ export default function BecomeProvider() {
 
           social_links: {},
           is_approved: true,
-          verification_status: 'not_verified'
+          verification_status: 'not_verified',
+          inclusion_intake: inclusionRequested ? (inclusionConsent ? 'public' : 'private') : null
         })
         .select()
         .single()
@@ -1465,6 +1468,7 @@ Thank you.
 
                 </div>
 
+                <fieldset className="rounded-xl border p-4 space-y-3" style={{borderColor:'var(--border)'}}><legend className="font-semibold text-sm px-1">Disability inclusion (optional)</legend><p className="text-xs text-muted">We promote equal access to professional and economic opportunities. Participation is voluntary and does not affect ordinary registration.</p><label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={inclusionRequested} onChange={e=>{setInclusionRequested(e.target.checked);if(!e.target.checked)setInclusionConsent(false)}}/>I identify as a person with a disability and would like the team to contact me privately about inclusion opportunities.</label>{inclusionRequested&&<label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={inclusionConsent} onChange={e=>setInclusionConsent(e.target.checked)}/>I consent to displaying a Disability Inclusion badge on my public profile after review. Optional.</label>}<p className="text-xs text-muted">No medical documents are required. You can ask support to remove the badge or request.</p></fieldset>
                 {/* EXPANDABLE REGISTRATION REVIEW */}
 
                 <div className="border border-black/10 rounded-xl overflow-hidden">

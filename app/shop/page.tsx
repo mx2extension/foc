@@ -1,3 +1,4 @@
+import ShopAd from '@/components/ShopAd'
 import type { Metadata } from 'next'
 import AliExpressStorefront from '@/components/AliExpressStorefront'
 
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function ShopPage() {
-  return <AliExpressStorefront />
+  return <><ShopAd placement="shop_top" /><AliExpressStorefront /></>
 }

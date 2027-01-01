@@ -2,9 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase/client'
+import { CATEGORIES, filterPublications, displayPublicationPrice, normalizedPrice } from '@/lib/publication-catalogue'
+import PublicationFilters, { DEFAULT_FILTERS } from '@/components/PublicationFilters'
 
 type Course = {
   id: string
+  category?: string | null
+  created_at?: string | null
   title: string
   instructor: string
   description: string
@@ -19,7 +23,7 @@ type Course = {
 }
 
 const emptyForm = {
-  title: '', instructor: '', description: '', about: '',
+  title: '', instructor: '', description: '', about: '', category: '',
   duration: '', difficulty: 'Beginner', price: 0, lessons: 0,
   pdf_url: '',
   image_url: '',
@@ -30,6 +34,7 @@ const PDF_BUCKET = 'books'
 
 export default function ManageCourses() {
   const [courses, setCourses] = useState<Course[]>([])
+  const [filters, setFilters] = useState({ ...DEFAULT_FILTERS })
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [isPaid, setIsPaid] = useState(true)
@@ -45,10 +50,15 @@ export default function ManageCourses() {
   const fetchCourses = async () => {
     setLoading(true)
     try {
-      const { data, error: fetchError } = await supabase.from('courses')
-        .select('*').order('created_at', { ascending: false })
-      if (fetchError) throw fetchError
-      setCourses((data || []) as Course[])
+      const rows: Course[] = []
+      for (let offset = 0; ; offset += 200) {
+        const { data, error: fetchError } = await supabase.from('courses').select('*').order('created_at', { ascending: false }).order('id').range(offset, offset + 199)
+        if (fetchError) throw new Error(fetchError.message)
+        const batch = (data || []) as Course[]
+        rows.push(...batch)
+        if (batch.length < 200) break
+      }
+      setCourses(rows)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load courses. Please try again.')
     } finally {
@@ -76,7 +86,7 @@ export default function ManageCourses() {
     setEditingId(course.id)
     setIsPaid(Number(course.price) > 0)
     setForm({
-      title: course.title || '', instructor: course.instructor || '',
+      title: course.title || '', instructor: course.instructor || '', category: course.category || '',
       description: course.description || '', about: course.about || '',
       duration: course.duration || '', difficulty: course.difficulty || 'Beginner',
       price: Number(course.price) || 0, lessons: Number(course.lessons) || 0,
@@ -117,7 +127,7 @@ export default function ManageCourses() {
     }
     const price = isPaid ? Number(form.price) : 0
     const lessons = Number(form.lessons)
-    if (!Number.isFinite(price) || price < 0 || (isPaid && price === 0)) {
+    if (!Number.isFinite(price) || price < 0 || (isPaid && price < 0.01) || price > 9999999999.99 || Math.abs(price * 100 - Math.round(price * 100)) > 0.0001) {
       setError('Enter a price greater than zero for a paid course, or select Free.')
       return
     }
@@ -131,18 +141,14 @@ export default function ManageCourses() {
     }
 
     const coverUrl = form.image_url.trim()
-
     if (coverUrl) {
       try {
-        if (new URL(coverUrl).protocol !== 'https:') {
-          throw new Error('Invalid protocol')
-        }
+        if (new URL(coverUrl).protocol !== 'https:') throw new Error('Invalid protocol')
       } catch {
         setError('Enter a valid HTTPS cover image URL.')
         return
       }
     }
-
     setSaving(true)
     let pdfUrl = form.pdf_url
     try {
@@ -161,25 +167,25 @@ export default function ManageCourses() {
         title: form.title.trim(), instructor: form.instructor.trim(),
         description: form.description.trim(), about: form.about.trim(),
         duration: form.duration.trim(), difficulty: form.difficulty,
-        price, lessons, pdf_url: pdfUrl,
+        price, lessons, pdf_url: pdfUrl, category: form.category || null,
         image_url: coverUrl || null,
         // New and updated courses are PDF-only. Existing untouched courses are not changed.
         video_url: '',
       }
-      const { error: saveError } = editingId
-        ? await supabase.from('courses').update(courseData).eq('id', editingId)
-        : await supabase.from('courses').insert(courseData)
-      if (saveError) {
+      const { data: saved, error: saveError } = await (editingId
+        ? supabase.from('courses').update(courseData).eq('id', editingId)
+        : supabase.from('courses').insert(courseData)).select('id,price').single()
+      if (saveError || !saved || normalizedPrice(saved.price) !== price) {
         // Keep a successfully uploaded URL so a retry does not upload the same PDF twice.
         if (pdfUrl !== form.pdf_url) {
           setForm(previous => ({ ...previous, pdf_url: pdfUrl }))
           clearFile()
         }
-        throw new Error(`Unable to save course: ${saveError.message}`)
+        throw new Error(saveError?.message || 'Unable to confirm the saved price.')
       }
       const wasEditing = Boolean(editingId)
       resetForm()
-      setNotice(wasEditing ? 'Course updated successfully.' : 'Course added successfully.')
+      setNotice(`${wasEditing ? 'Course updated' : 'Course added'} successfully · ${displayPublicationPrice(price)}`)
       await fetchCourses()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save course. Please try again.')
@@ -203,7 +209,7 @@ export default function ManageCourses() {
     setError('')
     setNotice('')
     try {
-      const { error: deleteError } = await supabase.from('courses').delete().eq('id', course.id)
+      const { error: deleteError } = await supabase.from('courses').delete().eq('id', course.id).select('id').single()
       if (deleteError) throw new Error(deleteError.message)
       if (editingId === course.id) resetForm()
       // Do not delete stored PDFs: existing buyers may still rely on their links.
@@ -215,6 +221,8 @@ export default function ManageCourses() {
       setDeletingId(null)
     }
   }
+
+  const visible = filterPublications(courses, filters)
 
   return (
     <div className="max-w-7xl mx-auto pt-24 pb-24 sm:py-32 px-4 sm:px-6">
@@ -233,6 +241,7 @@ export default function ManageCourses() {
               <div><label className="text-sm font-medium mb-2 block" htmlFor="course-instructor">Instructor or publisher</label><input id="course-instructor" className="form-input" required value={form.instructor} onChange={e => setForm({ ...form, instructor: e.target.value })} /></div>
               <div><label className="text-sm font-medium mb-2 block" htmlFor="course-description">Short description</label><textarea id="course-description" className="form-input" rows={2} required value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div>
               <div><label className="text-sm font-medium mb-2 block" htmlFor="course-about">About the course</label><textarea id="course-about" className="form-input" rows={4} value={form.about} onChange={e => setForm({ ...form, about: e.target.value })} /></div>
+              <div><label className="text-sm font-medium mb-2 block" htmlFor="course-category">Category</label><select id="course-category" className="form-input" value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}><option value="">Uncategorized</option>{CATEGORIES.map(c => <option key={c.label}>{c.label}</option>)}</select></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div><label className="text-sm font-medium mb-2 block" htmlFor="course-duration">Duration</label><input id="course-duration" className="form-input" placeholder="e.g. 4 weeks" required value={form.duration} onChange={e => setForm({ ...form, duration: e.target.value })} /></div>
                 <div><label className="text-sm font-medium mb-2 block" htmlFor="course-difficulty">Difficulty</label><select id="course-difficulty" className="form-input" value={form.difficulty} onChange={e => setForm({ ...form, difficulty: e.target.value })}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
@@ -247,37 +256,10 @@ export default function ManageCourses() {
               </div>
               {isPaid && <div><label htmlFor="course-price" className="text-sm font-medium mb-2 block">Price (NGN)</label><input id="course-price" type="number" min="0.01" step="0.01" required className="form-input" value={form.price} onChange={e => setForm({ ...form, price: Number(e.target.value) })} /></div>}
               <div>
-
-                <label
-                  htmlFor="course-cover"
-                  className="text-sm font-medium mb-2 block"
-                >
-                  Course cover image URL (optional)
-                </label>
-
-                <input
-                  id="course-cover"
-                  type="url"
-                  className="form-input"
-                  placeholder="https://res.cloudinary.com/..."
-                  value={form.image_url}
-                  onChange={e => setForm({
-                    ...form,
-                    image_url: e.target.value
-                  })}
-                />
-
-                {form.image_url.startsWith('https://') && (
-                  <img
-                    src={form.image_url}
-                    alt="Course cover preview"
-                    referrerPolicy="no-referrer"
-                    className="mt-3 h-36 max-w-full object-contain rounded-lg bg-paper"
-                  />
-                )}
-
+                <label htmlFor="course-cover" className="text-sm font-medium mb-2 block">Course cover image URL (optional)</label>
+                <input id="course-cover" type="url" className="form-input" placeholder="https://res.cloudinary.com/..." value={form.image_url} onChange={e => setForm({ ...form, image_url: e.target.value })} />
+                {form.image_url.startsWith('https://') && <img src={form.image_url} alt="Course cover preview" referrerPolicy="no-referrer" className="mt-3 h-36 max-w-full object-contain rounded-lg bg-paper" />}
               </div>
-
               <div className="pt-4 border-t border-black/5">
                 <label htmlFor="course-pdf" className="text-sm font-medium mb-2 block">Course PDF file</label>
                 {form.pdf_url && <div className="mb-3 text-sm text-green-600"><i className="fas fa-check-circle mr-2" />Current PDF saved. <a className="underline" href={form.pdf_url} target="_blank" rel="noopener noreferrer">View PDF</a></div>}
@@ -291,13 +273,14 @@ export default function ManageCourses() {
         </div>
         <div>
           <h2 className="text-xl font-semibold mb-6">Existing Courses</h2>
+          <PublicationFilters compact courses value={filters} onChange={setFilters} />
           <div className="space-y-4">
-            {loading ? <div className="premium-card p-8 text-center text-muted">Loading courses…</div> : courses.map(course => (
+            {loading ? <div className="premium-card p-8 text-center text-muted">Loading courses…</div> : visible.map(course => (
               <div key={course.id} className="premium-card p-4 flex flex-col gap-3">
                 <div className="flex justify-between items-start gap-3">
                   <div className="min-w-0">
                     <p className="font-medium break-words">{course.title}</p>
-                    <p className="text-xs text-muted">{course.instructor} · {Number(course.price) > 0 ? `₦${Number(course.price).toLocaleString()}` : 'Free'}</p>
+                    <p className="text-xs text-muted">{course.category || 'Uncategorized'} · {displayPublicationPrice(course.price)}</p>
                     <p className="mt-2 text-xs text-muted">{course.pdf_url ? 'PDF course' : course.video_url ? 'Existing video course · add PDF to convert' : 'PDF not uploaded'}</p>
                   </div>
                 </div>
@@ -308,7 +291,7 @@ export default function ManageCourses() {
                 </div>
               </div>
             ))}
-            {!loading && courses.length === 0 && <div className="premium-card p-12 text-center text-muted">No courses added yet.</div>}
+            {!loading && visible.length === 0 && <div className="premium-card p-12 text-center text-muted">No courses match these filters.</div>}
           </div>
         </div>
       </div>

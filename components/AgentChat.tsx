@@ -85,7 +85,7 @@ export default function AgentChat() {
       {/* Floating Button with Full Logo Fill & Gold Border */}
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 z-[100] w-16 h-16 rounded-full bg-white shadow-2xl flex items-center justify-center p-0 hover:scale-105 transition-transform border-[1.5px] border-amber-400 overflow-hidden"
+        className="fixed bottom-3 right-3 sm:bottom-6 sm:right-6 z-[100] w-11 h-11 sm:w-16 sm:h-16 rounded-full bg-white shadow-2xl flex items-center justify-center p-0 hover:scale-105 transition-transform border-[1.5px] border-amber-400 overflow-hidden"
         aria-label="Open FindOneCampus Agent"
       >
         <img 
@@ -97,7 +97,7 @@ export default function AgentChat() {
 
       {/* Chat Modal */}
       {isOpen && (
-        <div className="fixed bottom-24 right-6 z-[100] w-[calc(100vw-3rem)] sm:w-80 h-[440px] bg-white rounded-2xl shadow-2xl border border-black/10 flex flex-col overflow-hidden">
+        <div className="fixed bottom-24 right-6 z-[100] w-[calc(100vw-3rem)] sm:w-80 h-[440px] max-h-[75dvh] bg-white rounded-2xl shadow-2xl border border-black/10 flex flex-col overflow-hidden">
           {/* Header with Close Button */}
           <div className="bg-ink text-white p-3 flex items-center justify-between">
             <div className="flex items-center gap-2.5">

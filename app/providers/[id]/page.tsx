@@ -1,3 +1,6 @@
+import { isActivePro } from '@/lib/active-pro'
+import type { Metadata } from 'next'
+import ProviderExtras from '@/components/ProviderExtras'
 import { supabase } from '@/lib/supabase/client'
 import { getProfessionAvatar } from '@/lib/paystack'
 import Link from 'next/link'
@@ -5,6 +8,7 @@ import { notFound } from 'next/navigation'
 import ShareReviewLink from './ShareReviewLink'
 
 export const dynamic = 'force-dynamic'
+export async function generateMetadata({params}:{params:{id:string}}):Promise<Metadata>{const {id}=await params;const {data}=await supabase.from('providers').select('full_name,profession,bio').eq('id',id).eq('is_approved',true).maybeSingle();if(!data)return {title:'Provider',robots:{index:false,follow:false}};const title=data.full_name+' · '+data.profession;const description=String(data.bio||data.profession).slice(0,240);const url='https://findoncampus.com/providers/'+encodeURIComponent(id);const image='https://findoncampus.com/api/provider-card/'+encodeURIComponent(id);const images=[{url:image,alt:data.full_name,width:1200,height:630}];return {title,description,alternates:{canonical:url},openGraph:{title,description,url,siteName:'FindOneCampus',images},twitter:{card:'summary_large_image',title,description,images:images?.map(x=>x.url)}}}
 
 export default async function ProviderProfile({ params }: { params: { id: string } }) {
   // Fetch provider and atomically increment view_count
@@ -52,7 +56,7 @@ export default async function ProviderProfile({ params }: { params: { id: string
                 {provider.verification_status === 'verified' && (
                   <i className="fas fa-check-circle text-blue-500 text-lg" title="Verified Provider"></i>
                 )}
-                {provider.membership === 'pro' && (
+                {isActivePro(provider) && (
                   <span className="px-2 py-0.5 rounded-full bg-accent/15 text-accent text-[10px] font-bold uppercase">Pro</span>
                 )}
                 {provider.internship_eligible && (
@@ -63,6 +67,7 @@ export default async function ProviderProfile({ params }: { params: { id: string
               </div>
               
               <p className="text-primary font-medium text-sm sm:text-base">{provider.profession}</p>
+              <div className="flex flex-wrap gap-2 mt-1">{provider.inclusion_badge&&<span className="rounded-full px-2 py-1 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs"><i className="fas fa-universal-access mr-1"/>Disability Inclusion</span>}{provider.availability&&provider.availability!=="Not specified"&&<span className="rounded-full px-2 py-1 bg-paper text-xs text-ink">{provider.availability}</span>}</div>
               
               <div className="flex items-center gap-4 text-xs text-muted flex-wrap pt-1">
                 <span className="flex items-center gap-1.5">
@@ -136,7 +141,7 @@ export default async function ProviderProfile({ params }: { params: { id: string
           <ShareReviewLink providerName={provider.full_name} providerId={provider.id} />
 
           {/* Other Social Links (Pro Only) */}
-          {provider.membership === 'pro' && provider.social_links && (
+          {isActivePro(provider) && provider.social_links && (
             <div className="premium-card p-5 space-y-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-muted">Social Channels</h4>
               {provider.social_links.twitter && (
@@ -165,7 +170,7 @@ export default async function ProviderProfile({ params }: { params: { id: string
             <p className="text-muted text-sm md:text-base leading-relaxed whitespace-pre-line">{provider.bio}</p>
           </div>
 
-          {provider.membership === 'pro' && provider.long_description && (
+          {isActivePro(provider) && provider.long_description && (
             <div className="premium-card p-6 md:p-8">
               <h2 className="text-lg md:text-xl font-semibold mb-3 flex items-center gap-2">Detailed Experience <i className="fas fa-crown text-accent text-sm"></i></h2>
               <p className="text-muted text-sm md:text-base leading-relaxed whitespace-pre-line">{provider.long_description}</p>
@@ -229,6 +234,7 @@ export default async function ProviderProfile({ params }: { params: { id: string
           </div>
         </div>
       </div>
+      <ProviderExtras provider={provider} />
     </div>
   )
 }

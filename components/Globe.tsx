@@ -38,8 +38,7 @@ export default function Globe() {
         const coursesCount = coursesRes.count || 0
 
         // Existing estimated activity formula, not a live visitor count.
-        const estimatedSearchers =
-          providers.length * 45 + booksCount * 12 + coursesCount * 18 + 350
+        const estimatedSearchers = booksCount + coursesCount
 
         if (!cancelled) {
           setCountryCount(uniqueCountries)
@@ -352,11 +351,9 @@ export default function Globe() {
 
       <div className="absolute -top-4 -right-4 glass rounded-2xl p-5 shadow-xl">
         <div className="text-3xl serif gradient-text">
-          {searcherCount > 1000
-            ? `${(searcherCount / 1000).toFixed(1)}k+`
-            : searcherCount}
+          {searcherCount.toLocaleString("en-NG")}
         </div>
-        <div className="text-xs text-muted">estimated search activity</div>
+        <div className="text-xs text-muted">books & courses available</div>
       </div>
     </div>
   )

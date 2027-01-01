@@ -1,5 +1,7 @@
 'use client'
 
+import PublicationExtras from '@/components/PublicationExtras'
+import PublicationShare from '@/components/PublicationShare'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 
@@ -22,6 +24,7 @@ import type { Course } from '@/lib/course-cart'
 
 type CourseDetails = Course & {
   about: string | null
+  category?: string | null
 }
 
 export default function AboutCoursePage() {
@@ -51,7 +54,7 @@ export default function AboutCoursePage() {
       try {
         const { data, error } = await supabase
           .from('courses')
-          .select(COURSE_FIELDS + ',about')
+          .select(COURSE_FIELDS + ',about,category')
           .eq('id', courseId)
           .maybeSingle()
 
@@ -103,19 +106,7 @@ export default function AboutCoursePage() {
     }
   }
 
-  async function share() {
-    try {
-      await navigator.clipboard.writeText(
-        window.location.href
-      )
-
-      setNotice('Course link copied.')
-    } catch {
-      setNotice(
-        'Copy the address from your browser.'
-      )
-    }
-  }
+  
 
   if (loading) {
     return (
@@ -201,6 +192,7 @@ export default function AboutCoursePage() {
           <h1 className="serif text-4xl sm:text-5xl lg:text-6xl leading-tight tracking-tight">
             {course.title}
           </h1>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted mt-3">{course.category&&<span className="rounded-full bg-paper px-2.5 py-1">{course.category}</span>}<span className="rounded-full bg-paper px-2.5 py-1">Digital PDF</span></div>
 
           {course.instructor && (
             <p className="text-primary font-medium mt-4">
@@ -355,18 +347,8 @@ export default function AboutCoursePage() {
 
           <div className="mt-10 border-t border-black/10 pt-6">
 
-            <button
-              type="button"
-              onClick={share}
-              className="inline-flex items-center gap-2 text-sm text-ink hover:text-primary transition"
-            >
-              <i
-                className="fas fa-share-nodes"
-                aria-hidden="true"
-              />
-
-              Share this course
-            </button>
+            <PublicationShare title={course.title} kind="course" />
+            <PublicationExtras kind="courses" item={course} />
 
           </div>
 

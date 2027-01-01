@@ -121,7 +121,7 @@ export default function SocialGrowthPanel() {
       {/* Floating Button (Left Side) */}
       <button 
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 left-6 z-[100] w-16 h-16 rounded-full bg-white shadow-2xl flex items-center justify-center p-2 hover:scale-105 transition-transform border-[1.5px] border-amber-400 overflow-hidden"
+        className="fixed bottom-3 left-3 sm:bottom-6 sm:left-6 z-[100] w-11 h-11 sm:w-16 sm:h-16 rounded-full bg-white shadow-2xl flex items-center justify-center p-2 hover:scale-105 transition-transform border-[1.5px] border-amber-400 overflow-hidden"
         aria-label="Open MX2ViralWorld Panel"
       >
         <img src="https://res.cloudinary.com/drnrbfltr/image/upload/v1786364796/ed0296b5-7a89-4ed7-bc64-5d1ad018de78.png" alt="MX2ViralWorld" className="w-full h-full object-contain" />

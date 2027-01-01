@@ -1,5 +1,8 @@
 'use client'
 
+import { isActivePro } from '@/lib/active-pro'
+import { getProfessionAvatar } from '@/lib/paystack'
+import { countSearch } from '@/lib/search-insights'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import Link from 'next/link'
@@ -22,6 +25,7 @@ interface SearchItem {
   verified?: boolean
   pro?: boolean
   excerpt?: string
+  image?: string | null
 }
 
 interface Provider {
@@ -34,6 +38,7 @@ interface Provider {
   skills: string[] | null
   verification_status: string | null
   membership: string | null
+  membership_expires_at?: string | null
 }
 
 interface News {
@@ -48,12 +53,19 @@ interface Course {
   title: string
   instructor: string | null
   price: number | null
+  category?: string | null
+  description?: string | null
+  image_url?: string | null
 }
 
 interface Book {
   id: string
   title: string
   author: string | null
+  category?: string | null
+  description?: string | null
+  price?: number | null
+  cover_config?: {image_url?:string} | null
 }
 
 const groups: { id: Group; label: string }[] = [
@@ -79,6 +91,7 @@ const pages: SearchItem[] = [
   { id: 'social', group: 'pages', title: 'Boost Your Social Presence', detail: 'Social media growth services', keywords: ['social media', 'followers', 'social growth', 'boost', 'engagement', 'instagram', 'tiktok'], href: '/social-growth', icon: 'fa-rocket' },
   { id: 'community', group: 'pages', title: 'Community', detail: 'Connect with the campus community', keywords: ['community', 'network', 'connect', 'campus'], href: '/community', icon: 'fa-people-group' },
   { id: 'about', group: 'pages', title: 'About FindOneCampus', detail: 'Learn about the platform and its mission', keywords: ['about', 'mission', 'what is findonecampus', 'find one campus'], href: '/about', icon: 'fa-circle-info' },
+  { id: 'advertise', group: 'pages', title: 'Advertise on FindOneCampus', detail: 'Sponsored placements for your brand or business', keywords: ['advertising', 'advertise', 'sponsor', 'promote', 'ads'], href: '/advertise', icon: 'fa-bullhorn' },
   { id: 'contact', group: 'pages', title: 'Contact', detail: 'Get in touch with FindOneCampus', keywords: ['contact', 'support', 'help', 'email', 'customer service'], href: '/contact', icon: 'fa-envelope' },
   { id: 'register', group: 'pages', title: 'Become a Provider', detail: 'Apply to offer your services on the campus', keywords: ['register', 'sign up', 'apply', 'become provider', 'sell services', 'join'], href: '/become-a-provider', icon: 'fa-user-plus' },
   { id: 'login', group: 'pages', title: 'Provider Login', detail: 'Access your provider account', keywords: ['login', 'sign in', 'account', 'provider dashboard'], href: '/provider-login', icon: 'fa-right-to-bracket' },
@@ -151,30 +164,30 @@ async function fetchRows<T>(table: Table, columns: string): Promise<T[]> {
 
 async function fetchIndex(): Promise<{ items: SearchItem[]; unavailable: Group[] }> {
   const sources = await Promise.allSettled([
-    fetchRows<Provider>('providers', 'id,full_name,profession,bio,city,country,skills,verification_status,membership')
+    fetchRows<Provider>('providers', 'id,full_name,profession,bio,city,country,skills,verification_status,membership,membership_expires_at')
       .then(rows => rows.map((p): SearchItem => ({
         id: String(p.id), group: 'providers', title: p.full_name || 'Provider',
         detail: [p.profession, p.city, p.country].filter(Boolean).join(' · '),
         keywords: Array.isArray(p.skills) ? p.skills : [],
         excerpt: p.bio ?? undefined, href: '/providers/' + p.id,
-        icon: 'fa-user-tie', verified: p.verification_status === 'verified', pro: p.membership === 'pro',
+        image:getProfessionAvatar(p.profession,p.full_name),icon: 'fa-user-tie', verified: p.verification_status === 'verified', pro: isActivePro(p),
       }))),
     fetchRows<News>('news_updates', 'id,title,author,excerpt')
       .then(rows => rows.map((n): SearchItem => ({
         id: String(n.id), group: 'news', title: n.title, detail: n.author || 'News & Updates',
         keywords: [], excerpt: n.excerpt ?? undefined, href: '/news/' + n.id, icon: 'fa-newspaper',
       }))),
-    fetchRows<Course>('courses', 'id,title,instructor,price')
+    fetchRows<Course>('courses', 'id,title,instructor,price,category,description,image_url')
       .then(rows => rows.map((c): SearchItem => ({
         id: String(c.id), group: 'courses', title: c.title,
-        detail: [c.instructor, c.price != null ? '₦' + c.price.toLocaleString('en-NG') : ''].filter(Boolean).join(' · '),
-        keywords: [], href: '/courses/' + c.id, icon: 'fa-graduation-cap',
+        detail: [c.instructor, c.price===0?'Free':c.price != null ? '₦' + Number(c.price).toLocaleString('en-NG') : ''].filter(Boolean).join(' · '),
+        keywords: [c.category||'',c.description||''], image:c.image_url, href: '/courses/' + c.id, icon: 'fa-graduation-cap',
       }))),
-    fetchRows<Book>('books', 'id,title,author')
+    fetchRows<Book>('books', 'id,title,author,price,category,description,cover_config')
       .then(rows => rows.map((b): SearchItem => ({
         id: String(b.id), group: 'books', title: b.title,
-        detail: b.author ? 'By ' + b.author : 'Book',
-        keywords: [], href: '/books/' + b.id, icon: 'fa-book',
+        detail: [b.category||'Book', b.price===0?'Free':b.price!=null?'₦'+Number(b.price).toLocaleString('en-NG'):''].filter(Boolean).join(' · '),
+        keywords: [b.category||'',b.description||''], image:b.cover_config?.image_url, href: '/books/' + b.id, icon: 'fa-book',
       }))),
   ])
 
@@ -234,7 +247,7 @@ function ResultRow({ item }: { item: SearchItem }) {
   return (
     <Link href={item.href} className="flex items-start sm:items-center gap-3 p-3 sm:p-4 rounded-xl hover:bg-primary/10 focus-visible:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition group">
       <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center font-semibold text-sm ${item.group === 'providers' ? 'bg-gradient-to-br from-primary to-accent text-white' : 'bg-paper border border-black/5 text-primary'}`}>
-        {item.group === 'providers'
+        {item.image && /^https:\/\//i.test(item.image) ? <img src={item.image} alt="" className="w-full h-full rounded-lg object-contain" loading="lazy"/> : item.group === 'providers'
           ? item.title.charAt(0).toUpperCase()
           : <i className={`fas ${item.icon}`} aria-hidden="true" />}
       </div>
@@ -283,7 +296,7 @@ export default function HomeSearch({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (query.trim()) router.push(resultURL)
+    if (query.trim()) { countSearch(query); router.push(resultURL) }
   }
 
   useEffect(() => {

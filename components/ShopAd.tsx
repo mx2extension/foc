@@ -1,43 +1,6 @@
 'use client'
-import { useState, useEffect } from 'react'
-import { supabase } from '@/lib/supabase/client'
-
-export default function ShopAd({ placement }: { placement: string }) {
-  const [ad, setAd] = useState<any>(null)
-
-  useEffect(() => {
-    const fetchAd = async () => {
-      const { data } = await supabase
-        .from('shop_ads')
-        .select('*')
-        .eq('is_active', true)
-        .eq('placement', placement)
-      
-      if (data && data.length > 0) {
-        // Pick a random ad if there are multiple
-        const randomAd = data[Math.floor(Math.random() * data.length)]
-        setAd(randomAd)
-      }
-    }
-    fetchAd()
-  }, [placement])
-
-  if (!ad) return null
-
-  return (
-    <div className="mb-12">
-      <a href={ad.target_url} target="_blank" rel="noopener noreferrer" className="block rounded-2xl overflow-hidden shadow-lg group">
-        <div className="relative aspect-[4/1] w-full bg-paper overflow-hidden">
-          <img 
-            src={ad.image_url} 
-            alt={ad.title} 
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
-          />
-          <div className="absolute top-3 right-3 bg-black/40 text-white text-[10px] px-2 py-1 rounded-full uppercase tracking-wider">
-            Sponsored
-          </div>
-        </div>
-      </a>
-    </div>
-  )
-}
+import {useEffect,useState} from 'react'
+import {supabase} from '@/lib/supabase/client'
+type Ad={title:string;image_url:string|null;target_url:string}
+const safe=(v:string|null|undefined)=>typeof v==='string'&&/^https:\/\//i.test(v)
+export default function ShopAd({placement}:{placement:string}){const [ad,setAd]=useState<Ad|null>(null);useEffect(()=>{let active=true;setAd(null);supabase.from('shop_ads').select('title,image_url,target_url').eq('is_active',true).eq('placement',placement).limit(100).then(({data,error})=>{if(active&&!error){const valid=(data||[]).filter(a=>safe(a.target_url));setAd(valid.length?valid[Math.floor(Math.random()*valid.length)]:null)}});return()=>{active=false}},[placement]);if(!ad)return null;return <aside aria-label="Sponsored advertisement" className="max-w-7xl mx-auto px-4 sm:px-6 my-5 sm:my-8"><a href={ad.target_url} target="_blank" rel="noopener noreferrer sponsored" className="block overflow-hidden rounded-xl border premium-card"><div className="px-3 py-1.5 text-[10px] text-muted uppercase tracking-wider flex justify-between"><span>Sponsored</span><i className="fas fa-arrow-up-right-from-square"/></div>{safe(ad.image_url)?<img src={ad.image_url!} alt={ad.title} className="w-full max-h-[220px] object-contain bg-paper" loading="lazy"/>:<div className="px-5 py-5 flex items-center justify-between gap-3"><h2 className="font-semibold text-sm sm:text-lg">{ad.title}</h2><span className="text-primary text-xs whitespace-nowrap">Learn more →</span></div>}</a></aside>}

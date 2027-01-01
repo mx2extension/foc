@@ -185,7 +185,7 @@ export default function Hero() {
         <div className="relative max-w-7xl mx-auto px-6 lg:px-10 w-full z-20 pointer-events-none">
           
           {/* Interactive Quick Nav Dock - Placed cleanly at the top on mobile, floating on desktop */}
-          <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-8 z-50 pointer-events-auto bg-white/70 backdrop-blur-md p-2.5 rounded-2xl shadow-sm border border-black/5 lg:absolute lg:top-[12%] lg:right-[5%] lg:w-auto lg:grid-cols-3 lg:bg-transparent lg:backdrop-blur-none lg:p-0 lg:border-none lg:shadow-none">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-8 z-50 pointer-events-auto bg-white/70 backdrop-blur-md p-2.5 rounded-2xl shadow-sm border border-black/5 lg:absolute lg:top-[2%] lg:right-[5%] lg:w-auto lg:grid-cols-3 lg:bg-transparent lg:backdrop-blur-none lg:p-0 lg:border-none lg:shadow-none">
             {[
               { href: '/providers', icon: 'fa-user-tie', label: 'Providers', bg: 'bg-primary text-white shadow-primary/30', external: false },
               { href: '/books', icon: 'fa-book-open', label: 'Books', bg: 'bg-amber-600 text-white shadow-amber-600/30', external: false },

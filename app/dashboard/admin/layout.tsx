@@ -1,5 +1,6 @@
 'use client'
 
+import AdminShell from '@/components/AdminShell'
 import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase/client'
@@ -93,5 +94,5 @@ export default function AdminLayout({
     )
   }
 
-  return <>{children}</>
+  return <AdminShell>{children}</AdminShell>
 }

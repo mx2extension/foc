@@ -1,4 +1,6 @@
 'use client'
+import { isActivePro } from '@/lib/active-pro'
+import { availabilityOptions } from '@/lib/platform-options'
 import { useState, useLayoutEffect, Suspense, startTransition } from 'react'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { supabase } from '@/lib/supabase/client'
@@ -34,6 +36,8 @@ function ProvidersContent() {
   const [onlyVerified, setOnlyVerified] = useState(initialVerified);
   const [onlyPro, setOnlyPro] = useState(initialPro);
   const [onlyInternship, setOnlyInternship] = useState(initialInternship);
+  const [onlyInclusion,setOnlyInclusion]=useState(searchParams?.get("inclusion")==="true");
+  const [availability,setAvailability]=useState(searchParams?.get("availability")||"");
   const [visibleCount, setVisibleCount] = useState(initialLimit);
 
   // Helper to update URL search parameters dynamically
@@ -78,6 +82,8 @@ function ProvidersContent() {
   useLayoutEffect(() => {
     const fetchProviders = async () => {
       let query = supabase.from('providers').select('*').eq('is_approved', true)
+      if(onlyInclusion) query=query.eq('inclusion_badge',true)
+      if(availability) query=query.eq('availability',availability)
       
       if (search) {
         query = query.or(`full_name.ilike.%${search}%,profession.ilike.%${search}%,skills.cs.{${search}}`)
@@ -101,9 +107,9 @@ function ProvidersContent() {
       const { data } = await query
 
       if (data) {
-        const sortedData = data.sort((a: any, b: any) => {
-          const aScore = (a.verification_status === 'verified' ? 2 : 0) + (a.membership === 'pro' ? 1 : 0)
-          const bScore = (b.verification_status === 'verified' ? 2 : 0) + (b.membership === 'pro' ? 1 : 0)
+        const sortedData = (onlyPro ? data.filter(row => isActivePro(row)) : data).sort((a: any, b: any) => {
+          const aScore = (a.verification_status === 'verified' ? 2 : 0) + (isActivePro(a) ? 1 : 0)
+          const bScore = (b.verification_status === 'verified' ? 2 : 0) + (isActivePro(b) ? 1 : 0)
           
           if (aScore !== bScore) {
             return bScore - aScore
@@ -117,7 +123,7 @@ function ProvidersContent() {
       }
     }
     fetchProviders()
-  }, [search, category, country, onlyVerified, onlyPro, onlyInternship]);
+  }, [search, category, country, onlyVerified, onlyPro, onlyInternship, onlyInclusion, availability]);
 
   // Synchronously restore scroll position as soon as providers are rendered
   useLayoutEffect(() => {
@@ -209,6 +215,7 @@ function ProvidersContent() {
         </select>
       </div>
 
+      <div className="flex flex-wrap gap-2 mb-3 items-center"><button type="button" aria-pressed={onlyInclusion} onClick={()=>{setOnlyInclusion(!onlyInclusion);setVisibleCount(12);updateUrlParams({inclusion: String(!onlyInclusion),limit:'12'})}} className={`text-xs px-3 py-2 rounded-full border ${onlyInclusion?'bg-indigo-600 text-white':'bg-paper text-muted'}`}><i className="fas fa-universal-access mr-1"/>Disability Inclusion</button><select aria-label="Work availability" className="form-input max-w-[230px] !py-2 !text-xs" value={availability} onChange={e=>{setAvailability(e.target.value);setVisibleCount(12);updateUrlParams({availability:e.target.value,limit:'12'})}}><option value="">All availability</option>{availabilityOptions.filter(v=>v!=='Not specified').map(v=><option key={v}>{v}</option>)}</select></div>
       {/* Toggle Badges */}
       <div className="flex flex-row flex-wrap items-center gap-1.5 mb-6 border-b border-black/5 pb-3">
         <button 

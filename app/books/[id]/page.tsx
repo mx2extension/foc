@@ -1,5 +1,7 @@
 'use client'
 
+import PublicationExtras from '@/components/PublicationExtras'
+import PublicationShare from '@/components/PublicationShare'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -18,6 +20,8 @@ import BookCover from '@/components/BookCover'
 
 type BookDetails = Book & {
   about: string | null
+  category?: string | null
+  pages?: number | null
 }
 
 export default function AboutBookPage() {
@@ -48,7 +52,7 @@ export default function AboutBookPage() {
       try {
         const { data, error } = await supabase
           .from('books')
-          .select(BOOK_FIELDS + ',about')
+          .select(BOOK_FIELDS + ',about,category,pages')
           .eq('id', bookId)
           .maybeSingle()
 
@@ -100,21 +104,7 @@ export default function AboutBookPage() {
     }
   }
 
-  async function share() {
-    if (!book) return
-
-    try {
-      await navigator.clipboard.writeText(
-        window.location.href
-      )
-
-      setNotice('Book link copied.')
-    } catch {
-      setNotice(
-        'Copy the address from your browser to share this book.'
-      )
-    }
-  }
+  
 
   if (loading) {
     return (
@@ -206,6 +196,7 @@ export default function AboutBookPage() {
           <h1 className="serif text-4xl sm:text-5xl lg:text-6xl leading-tight tracking-tight">
             {book.title}
           </h1>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted mt-3">{book.category&&<span className="rounded-full bg-paper px-2.5 py-1">{book.category}</span>}<span className="rounded-full bg-paper px-2.5 py-1">Digital PDF</span>{book.pages&&<span>{book.pages} pages</span>}</div>
 
           {book.author && (
             <p className="text-primary font-medium mt-3">
@@ -318,18 +309,8 @@ export default function AboutBookPage() {
 
           <div className="mt-9 border-t border-black/10 pt-6">
 
-            <button
-              type="button"
-              onClick={share}
-              className="inline-flex items-center gap-2 text-sm text-ink hover:text-primary transition"
-            >
-              <i
-                className="fas fa-share-nodes"
-                aria-hidden="true"
-              />
-
-              Share this book
-            </button>
+            <PublicationShare title={book.title} kind="book" />
+            <PublicationExtras kind="books" item={book} />
 
           </div>
 

@@ -1,3 +1,5 @@
+import { providerCategoryIcon } from '@/lib/provider-category-icon'
+import { isActivePro } from '@/lib/active-pro'
 import { getProfessionAvatar } from '@/lib/paystack'
 import Link from 'next/link'
 
@@ -13,7 +15,10 @@ interface Provider {
   social_links: any
   verification_status: string
   membership: string
+  membership_expires_at?: string | null
+  category?: string | null
   internship_eligible: boolean
+  inclusion_badge?: boolean
 }
 
 export default function ProviderCard({ provider }: { provider: Provider }) {
@@ -43,7 +48,7 @@ export default function ProviderCard({ provider }: { provider: Provider }) {
       <div>
         {/* Mobile Top Banner (LinkedIn style) - Hidden on Desktop */}
         <div className="h-12 bg-gradient-to-r from-primary/15 to-accent/15 sm:hidden relative">
-          {provider.membership === 'pro' && (
+          {isActivePro(provider) && (
             <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-white/90 text-accent text-[9px] font-bold uppercase shadow-xs">
               Pro
             </span>
@@ -90,7 +95,7 @@ export default function ProviderCard({ provider }: { provider: Provider }) {
               </h3>
 
               {/* Desktop Badges */}
-              {provider.membership === 'pro' && (
+              {isActivePro(provider) && (
                 <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-accent/15 text-accent text-[10px] font-bold uppercase">
                   Pro
                 </span>
@@ -106,6 +111,7 @@ export default function ProviderCard({ provider }: { provider: Provider }) {
             <p className="text-xs sm:text-sm text-primary line-clamp-2 sm:line-clamp-1 mt-0.5 leading-tight">
               {provider.profession}
             </p>
+            {provider.inclusion_badge && <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-[10px] font-medium" title="Voluntary disability inclusion participant"><i className="fas fa-universal-access" aria-hidden="true"/>Inclusion</span>}
 
             <p className="text-[11px] sm:text-xs text-muted flex items-center justify-center sm:justify-start gap-1 mt-1 truncate">
               <i className="fas fa-location-dot text-[9px]"></i>
@@ -131,6 +137,12 @@ export default function ProviderCard({ provider }: { provider: Provider }) {
         </div>
       </div>
 
+      {provider.category?.trim() && (
+        <div className="flex items-center justify-center sm:justify-start gap-1.5 px-3 sm:px-0 mb-3 min-w-0 text-[10px] sm:text-xs text-muted">
+          <i className={`fas ${providerCategoryIcon(provider.category)} text-primary shrink-0`} aria-hidden="true" />
+          <span className="truncate" title={provider.category}>{provider.category}</span>
+        </div>
+      )}
       {/* Action Buttons */}
       <div className="px-3 pb-3 sm:p-0 flex items-center gap-1.5 sm:gap-2 mt-auto">
 

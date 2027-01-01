@@ -1,77 +1,10 @@
 'use client'
-import { useState, useEffect } from 'react'
-import { supabase } from '@/lib/supabase/client'
-
-export default function ManageShopAds() {
-  const [ads, setAds] = useState<any[]>([])
-  const [form, setForm] = useState({ title: '', image_url: '', target_url: '', placement: 'shop_top' })
-
-  useEffect(() => { fetchAds() }, [])
-
-  const fetchAds = async () => {
-    const { data } = await supabase.from('shop_ads').select('*').order('created_at', { ascending: false })
-    setAds(data || [])
-  }
-
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault()
-    await supabase.from('shop_ads').insert(form)
-    setForm({ title: '', image_url: '', target_url: '', placement: 'shop_top' })
-    fetchAds()
-  }
-
-  const toggleActive = async (id: string, current: boolean) => {
-    await supabase.from('shop_ads').update({ is_active: !current }).eq('id', id)
-    fetchAds()
-  }
-
-  const deleteAd = async (id: string) => {
-    if (window.confirm('Delete this ad?')) {
-      await supabase.from('shop_ads').delete().eq('id', id)
-      fetchAds()
-    }
-  }
-
-  return (
-    <div className="max-w-7xl mx-auto py-32 px-6">
-      <h1 className="serif text-4xl mb-8">Shop Advertisements</h1>
-      <div className="grid lg:grid-cols-2 gap-12">
-        <div className="premium-card p-8">
-          <h2 className="text-xl font-semibold mb-6">Add New Advert</h2>
-          <form onSubmit={handleAdd} className="space-y-4">
-            <input required type="text" placeholder="Advert Title (Internal Name)" className="form-input" value={form.title} onChange={e => setForm({...form, title: e.target.value})} />
-            <input required type="url" placeholder="Banner Image URL (e.g., 1200x300px)" className="form-input" value={form.image_url} onChange={e => setForm({...form, image_url: e.target.value})} />
-            <input required type="url" placeholder="Target URL (Where clicking goes)" className="form-input" value={form.target_url} onChange={e => setForm({...form, target_url: e.target.value})} />
-            <select required className="form-input" value={form.placement} onChange={e => setForm({...form, placement: e.target.value})}>
-              <option value="shop_top">Top of Shop Page</option>
-              <option value="cart_top">Top of Cart/Checkout Page</option>
-            </select>
-            <button type="submit" className="btn-primary w-full justify-center">Add Advert</button>
-          </form>
-        </div>
-        
-        <div>
-          <h2 className="text-xl font-semibold mb-6">Active Adverts</h2>
-          <div className="space-y-4">
-            {ads.map((ad: any) => (
-              <div key={ad.id} className="premium-card p-4 flex items-center gap-4">
-                <img src={ad.image_url} alt={ad.title} className="w-32 h-16 rounded-lg object-cover shadow-sm" />
-                <div className="flex-1">
-                  <p className="font-medium text-sm">{ad.title}</p>
-                  <p className="text-xs text-muted">Placement: {ad.placement.replace('_', ' ')}</p>
-                  <a href={ad.target_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">Visit Link</a>
-                </div>
-                <div className="flex flex-col gap-2 items-end">
-                  <button onClick={() => toggleActive(ad.id, ad.is_active)} className={`px-3 py-1 rounded-full text-xs font-medium transition ${ad.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-500'}`}>
-                    {ad.is_active ? 'Active' : 'Inactive'}
-                  </button>
-                  <button onClick={() => deleteAd(ad.id)} className="text-red-500 text-xs hover:underline">Delete</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
+import {useEffect,useState} from 'react'
+import {platformAdmin} from '@/lib/platform-admin-client'
+import {adPlacements} from '@/lib/platform-options'
+type Ad={id:string;title:string;image_url:string;target_url:string;placement:string;is_active:boolean}
+const empty={title:'',image_url:'',target_url:'',placement:'home_featured',active:true}
+export default function Ads(){const [rows,setRows]=useState<Ad[]>([]),[page,setPage]=useState(1),[total,setTotal]=useState(0),[id,setId]=useState(''),[form,setForm]=useState(empty),[query,setQuery]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+ async function load(){try{const r=await platformAdmin('ads',page);setRows(r.rows);setTotal(r.total)}catch(e){setError((e as Error).message)}}useEffect(()=>{void load()},[page])
+ async function act(body:Record<string,unknown>){setBusy(true);setError('');setNotice('');try{await platformAdmin('ads',page,body);setNotice('Saved successfully.');await load();return true}catch(e){setError((e as Error).message);return false}finally{setBusy(false)}}
+ return <div><h1 className="serif text-3xl sm:text-4xl mb-2">Advertising</h1><p className="text-sm text-muted mb-6">Manage sponsored placements. Use your existing hosted image links, or a text-only advert. No uploads.</p>{error&&<p role="alert" className="text-red-500 mb-3 text-sm">{error}</p>}{notice&&<p role="status" className="text-green-600 mb-3 text-sm">{notice}</p>}<div className="grid xl:grid-cols-2 gap-6"><form className="premium-card p-5 space-y-4" onSubmit={async e=>{e.preventDefault();if(await act({action:'save',id,...form})){setId('');setForm(empty)}}}><h2 className="font-semibold">{id?'Edit advert':'New advert'}</h2>{([['title','Advert title'],['image_url','Banner image URL (optional)'],['target_url','Destination URL']] as const).map(([key,label])=><label key={key} className="block text-sm">{label}<input required={key!=='image_url'} type={key==='title'?'text':'url'} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})} className="form-input mt-2"/></label>)}<label className="block text-sm">Placement<select value={form.placement} onChange={e=>setForm({...form,placement:e.target.value})} className="form-input mt-2">{adPlacements.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/>Active</label><button disabled={busy} className="btn-primary w-full justify-center">{busy?'Saving…':'Save advert'}</button>{id&&<button type="button" onClick={()=>{setId('');setForm(empty)}} className="text-sm text-muted">Cancel edit</button>}</form><div><input type="search" aria-label="Search adverts" placeholder="Search this page" value={query} onChange={e=>setQuery(e.target.value)} className="form-input mb-3"/>{rows.filter(a=>a.title.toLowerCase().includes(query.toLowerCase())).map(a=><div key={a.id} className="premium-card p-4 mb-3"><div className="flex gap-3 items-center">{a.image_url&&<img src={a.image_url} alt="" className="w-24 h-14 object-contain rounded"/>}<div className="min-w-0"><p className="font-medium break-words">{a.title}</p><p className="text-xs text-muted">{adPlacements.find(([v])=>v===a.placement)?.[1]||a.placement} · {a.is_active?'Active':'Inactive'}</p></div></div><div className="flex gap-2 mt-3 flex-wrap text-xs"><button disabled={busy} onClick={()=>{setId(String(a.id));setForm({title:a.title,image_url:a.image_url||'',target_url:a.target_url,placement:a.placement,active:a.is_active});window.scrollTo({top:0,behavior:'smooth'})}} className="px-3 py-2 rounded-lg border">Edit</button><button disabled={busy} onClick={()=>void act({action:'toggle',id:String(a.id),active:!a.is_active})} className="px-3 py-2 rounded-lg border">{a.is_active?'Pause':'Activate'}</button><button disabled={busy} onClick={()=>{if(confirm('Delete this advertisement?'))void act({action:'delete',id:String(a.id)})}} className="text-red-500 px-3 py-2">Delete</button></div></div>)}<div className="flex justify-between items-center text-xs"><button disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Previous</button><span>{total} adverts · Page {page}</span><button disabled={page*50>=total} onClick={()=>setPage(p=>p+1)}>Next</button></div></div></div></div>}
