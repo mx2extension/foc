@@ -192,6 +192,7 @@ export default function Hero() {
               { href: '/courses', icon: 'fa-graduation-cap', label: 'Courses', bg: 'bg-emerald-600 text-white shadow-emerald-600/30', external: false },
               { href: '/toolkit', icon: 'fa-toolbox', label: 'Campus Toolkit', bg: 'bg-indigo-600 text-white shadow-indigo-600/30', external: false },
               { href: '/resources', icon: 'fa-folder-open', label: 'Resource Centre', bg: 'bg-slate-700 text-white shadow-slate-700/30', external: false },
+              { href: '/community', label: 'Campus Community', icon: 'fa-people-group', bg: 'bg-teal-700 text-white shadow-teal-700/30', external: false },
               { href: '/news', icon: 'fa-newspaper', label: 'News & Updates', bg: 'bg-teal-600 text-white shadow-teal-600/30', external: false },
               { href: '/shop', icon: 'fa-bag-shopping', label: 'Shop', bg: 'bg-orange-600 text-white shadow-orange-600/30', external: false },
               { href: 'https://whatsapp.com/channel/0029Vb75uej0wajzyNM1hN2k', icon: 'fa-whatsapp', label: 'WhatsApp Channel', bg: 'bg-green-600 text-white shadow-green-600/30', external: true, buzz: true },

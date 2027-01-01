@@ -85,6 +85,7 @@ const learning: NavItem[] = [
 // ======================================================
 
 const community: NavItem[] = [
+  { href: '/community', label: 'Campus Community', icon: 'fa-people-group' },
   {
     href: '/news',
     label: 'News & Updates',

@@ -65,6 +65,7 @@ const navItems: NavItem[] = [
     bg: 'bg-orange-600 text-white',
     buzz: true,
   },
+  { href: '/community', label: 'Campus Community', icon: 'fa-people-group', bg: 'bg-teal-700 text-white' },
   {
     href: '/news',
     label: 'News & Updates',

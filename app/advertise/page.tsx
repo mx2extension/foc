@@ -16,17 +16,15 @@ const placements = [
 const initialForm = {
   businessName: '',
   contactName: '',
-  email: '',
-  website: '',
   promotion: '',
   placement: 'Recommend a suitable placement',
-  duration: 'Not decided yet',
   budget: '',
   message: '',
 }
 
 export default function AdvertisePage() {
   const [form, setForm] = useState(initialForm)
+  const [showInfo, setShowInfo] = useState(false)
 
   const updateField = (
     field: keyof typeof initialForm,
@@ -53,13 +51,10 @@ export default function AdvertisePage() {
       '*BUSINESS INFORMATION*',
       `Business / Organisation: ${form.businessName.trim()}`,
       `Contact person: ${form.contactName.trim()}`,
-      `Email: ${form.email.trim() || 'Not provided'}`,
-      `Website / Social page: ${form.website.trim() || 'Not provided'}`,
       '',
       '*CAMPAIGN DETAILS*',
       `Advertising purpose: ${form.promotion}`,
       `Preferred placement: ${form.placement}`,
-      `Campaign duration: ${form.duration}`,
       `Estimated budget: ${form.budget.trim() || 'Open for discussion'}`,
       '',
       '*ABOUT THE CAMPAIGN*',
@@ -140,13 +135,29 @@ export default function AdvertisePage() {
 
       {/* MAIN ADVERTISING SECTION */}
       <section
-        id="advertising-enquiry"
-        className="grid lg:grid-cols-[0.85fr_1.15fr] gap-8 lg:gap-16 items-start scroll-mt-24"
+        className="grid lg:grid-cols-[0.85fr_1.15fr] gap-4 sm:gap-6 lg:gap-16 items-start"
       >
 
         {/* LEFT SIDE */}
         <div className="min-w-0">
+          <button
+            type="button"
+            aria-expanded={showInfo}
+            aria-controls="advertising-information"
+            onClick={() => setShowInfo(value => !value)}
+            className="premium-card w-full flex items-center justify-between gap-3 p-4 text-left lg:hidden"
+          >
+            <span className="flex items-center gap-3 min-w-0">
+              <i className="fas fa-bullhorn text-primary" aria-hidden="true" />
+              <span>
+                <span className="block font-semibold text-sm">Advertising opportunities</span>
+                <span className="block text-xs text-muted mt-1">Benefits and available placements</span>
+              </span>
+            </span>
+            <i className={`fas fa-chevron-down text-muted transition-transform ${showInfo ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
 
+          <div id="advertising-information" className={`${showInfo ? 'block mt-5' : 'hidden'} lg:block lg:mt-0`}>
           <div className="section-label mb-5">
             Grow your visibility
           </div>
@@ -230,10 +241,11 @@ export default function AdvertisePage() {
             </div>
           </div>
 
+          </div>
         </div>
 
         {/* RIGHT SIDE — ENQUIRY FORM */}
-        <div className="premium-card p-5 sm:p-8 lg:p-10 min-w-0">
+        <div id="advertising-enquiry" className="premium-card p-5 sm:p-8 lg:p-10 min-w-0 scroll-mt-24">
 
           <div className="flex items-center gap-4 mb-7">
 
@@ -258,7 +270,7 @@ export default function AdvertisePage() {
 
           <form
             onSubmit={handleSubmit}
-            className="space-y-6"
+            className="space-y-4 sm:space-y-5"
           >
 
             {/* BUSINESS NAME */}
@@ -285,77 +297,30 @@ export default function AdvertisePage() {
               />
             </div>
 
-            {/* CONTACT DETAILS */}
-            <div className="grid sm:grid-cols-2 gap-4">
-
-              <div className="min-w-0">
-                <label
-                  htmlFor="contactName"
-                  className="block text-sm font-medium mb-2"
-                >
-                  Contact person *
-                </label>
-
-                <input
-                  id="contactName"
-                  type="text"
-                  required
-                  maxLength={100}
-                  autoComplete="name"
-                  className="form-input w-full"
-                  placeholder="Full name"
-                  value={form.contactName}
-                  onChange={e =>
-                    updateField('contactName', e.target.value)
-                  }
-                />
-              </div>
-
-              <div className="min-w-0">
-                <label
-                  htmlFor="email"
-                  className="block text-sm font-medium mb-2"
-                >
-                  Email address
-                </label>
-
-                <input
-                  id="email"
-                  type="email"
-                  maxLength={150}
-                  autoComplete="email"
-                  className="form-input w-full"
-                  placeholder="you@company.com"
-                  value={form.email}
-                  onChange={e =>
-                    updateField('email', e.target.value)
-                  }
-                />
-              </div>
-
-            </div>
-
-            {/* WEBSITE */}
-            <div>
+            {/* CONTACT PERSON */}
+            <div className="min-w-0">
               <label
-                htmlFor="website"
+                htmlFor="contactName"
                 className="block text-sm font-medium mb-2"
               >
-                Website or social media page
+                Contact person *
               </label>
 
               <input
-                id="website"
+                id="contactName"
                 type="text"
-                maxLength={300}
+                required
+                maxLength={100}
+                autoComplete="name"
                 className="form-input w-full"
-                placeholder="Website or social media link"
-                value={form.website}
+                placeholder="Full name"
+                value={form.contactName}
                 onChange={e =>
-                  updateField('website', e.target.value)
+                  updateField('contactName', e.target.value)
                 }
               />
             </div>
+
 
             {/* PURPOSE */}
             <div>
@@ -390,68 +355,37 @@ export default function AdvertisePage() {
               </select>
             </div>
 
-            {/* PLACEMENT AND DURATION */}
-            <div className="grid sm:grid-cols-2 gap-4">
+            {/* PLACEMENT */}
+            <div className="min-w-0">
 
-              <div className="min-w-0">
+              <label
+                htmlFor="placement"
+                className="block text-sm font-medium mb-2"
+              >
+                Preferred placement
+              </label>
 
-                <label
-                  htmlFor="placement"
-                  className="block text-sm font-medium mb-2"
-                >
-                  Preferred placement
-                </label>
-
-                <select
-                  id="placement"
-                  className="form-input w-full"
-                  value={form.placement}
-                  onChange={e =>
-                    updateField('placement', e.target.value)
-                  }
-                >
-                  <option>Recommend a suitable placement</option>
-                  <option>Homepage</option>
-                  <option>Provider Directory</option>
-                  <option>Books</option>
-                  <option>Courses</option>
-                  <option>Campus Toolkit</option>
-                  <option>Resource Center</option>
-                  <option>Campus Shop</option>
-                  <option>Multiple placements</option>
-                </select>
-
-              </div>
-
-              <div className="min-w-0">
-
-                <label
-                  htmlFor="duration"
-                  className="block text-sm font-medium mb-2"
-                >
-                  Campaign duration
-                </label>
-
-                <select
-                  id="duration"
-                  className="form-input w-full"
-                  value={form.duration}
-                  onChange={e =>
-                    updateField('duration', e.target.value)
-                  }
-                >
-                  <option>Not decided yet</option>
-                  <option>7 days</option>
-                  <option>14 days</option>
-                  <option>1 month</option>
-                  <option>3 months</option>
-                  <option>6 months</option>
-                  <option>Long-term partnership</option>
-                </select>
-
-              </div>
+              <select
+                id="placement"
+                className="form-input w-full"
+                value={form.placement}
+                onChange={e =>
+                  updateField('placement', e.target.value)
+                }
+              >
+                <option>Recommend a suitable placement</option>
+                <option>Homepage</option>
+                <option>Provider Directory</option>
+                <option>Books</option>
+                <option>Courses</option>
+                <option>Campus Toolkit</option>
+                <option>Resource Center</option>
+                <option>Campus Shop</option>
+                <option>Multiple placements</option>
+              </select>
 
             </div>
+
 
             {/* BUDGET */}
             <div>
@@ -459,7 +393,7 @@ export default function AdvertisePage() {
                 htmlFor="budget"
                 className="block text-sm font-medium mb-2"
               >
-                Estimated advertising budget
+                Estimated advertising budget (optional)
               </label>
 
               <input
@@ -481,12 +415,12 @@ export default function AdvertisePage() {
                 htmlFor="message"
                 className="block text-sm font-medium mb-2"
               >
-                Tell us about your campaign
+                Tell us about your campaign (optional)
               </label>
 
               <textarea
                 id="message"
-                rows={5}
+                rows={3}
                 maxLength={1000}
                 className="form-input w-full resize-y"
                 placeholder="Describe what you want to promote and what you hope to achieve..."

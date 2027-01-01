@@ -1,292 +1,264 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
-import Image from 'next/image'
+import styles from './community.module.css'
 
-export const metadata = { title: 'Community | FindOneCampus', description: 'Discover our community, official opportunities channel, initiatives and team.' }
+export const metadata: Metadata = {
+  title: 'Campus Community | FindOneCampus',
+  description: 'Explore the communities, initiatives and platforms connected to FindOneCampus. Find opportunities, collaborate with creatives and connect with organisations building a more inclusive future.',
+  alternates: { canonical: 'https://findoncampus.com/community' },
+}
+
+const channels = {
+  campus: 'https://whatsapp.com/channel/0029Vb75uej0wajzyNM1hN2k',
+  eli7: 'https://whatsapp.com/channel/0029VbDGtzWDDmFQNWowPJ0l',
+  bdi: 'https://whatsapp.com/channel/0029Vb8adqE3AzNK07hD0X3q',
+  creatives: 'https://chat.whatsapp.com/GhyszqH4fqS6aD1iZqYiNm',
+  used: 'https://whatsapp.com/channel/0029VbAvYdq89inqcjfuGP23',
+}
+
+const pathways = [
+  { title: 'Find professionals', href: '/providers', icon: 'fa-users', detail: 'Find people with the skills you need.' },
+  { title: 'Become a provider', href: '/become-a-provider', icon: 'fa-user-plus', detail: 'Make your skills and services discoverable.' },
+  { title: 'Campus Toolkit', href: '/toolkit', icon: 'fa-toolbox', detail: 'Create professional documents and useful materials.' },
+  { title: 'Books & courses', href: '/books', icon: 'fa-book-open', detail: 'Learn, develop and discover practical knowledge.', secondary: { title: 'Browse courses', href: '/courses' } },
+  { title: 'Resource Center', href: '/resources', icon: 'fa-folder-open', detail: 'Discover guidance and resources for your next step.' },
+  { title: 'Campus Shop', href: '/shop', icon: 'fa-bag-shopping', detail: 'Explore the international shopping section.' },
+  { title: 'Social Growth', href: '/social-growth', icon: 'fa-rocket', detail: 'Build your visibility and digital presence.' },
+  { title: 'News & updates', href: '/news', icon: 'fa-newspaper', detail: 'Follow the latest developments across the campus.' },
+  { title: 'Advertise with us', href: '/advertise', icon: 'fa-bullhorn', detail: 'Reach learners, professionals and consumers.' },
+]
+
+type NetworkLink = { title: string; href: string; icon: string }
+type Initiative = {
+  id: string
+  name: string
+  field: string
+  icon: string
+  tone: 'red' | 'forest' | 'gold' | 'violet' | 'blue'
+  statement: string
+  description: string
+  links: NetworkLink[]
+}
+
+const initiatives: Initiative[] = [
+  {
+    id: 'findonecampus',
+    name: 'FindOneCampus',
+    field: 'Knowledge, careers & opportunity',
+    icon: 'fa-graduation-cap',
+    tone: 'red',
+    statement: 'Make knowledge and opportunity easier to find.',
+    description: 'The campus connects professionals, learners, entrepreneurs and customers. Our official channel brings jobs, internships, scholarships, fellowships and other opportunities directly to your phone.',
+    links: [
+      { title: 'Follow our WhatsApp channel', href: channels.campus, icon: 'fa-whatsapp' },
+      { title: 'Explore the campus', href: '/', icon: 'fa-arrow-up-right-from-square' },
+    ],
+  },
+  {
+    id: 'eli7',
+    name: 'ELI7 Foundation',
+    field: 'Humanitarianism & inclusion',
+    icon: 'fa-heart',
+    tone: 'forest',
+    statement: 'Extend love. Make inclusion real.',
+    description: 'Extend Love Initiative Humanitarian Foundation works to advance dignity, education, inclusion and economic opportunity for women, girls, persons with disabilities and underserved communities. Connect with its work, programmes and ways to support.',
+    links: [
+      { title: 'Follow ELI7 on WhatsApp', href: channels.eli7, icon: 'fa-whatsapp' },
+      { title: 'Visit the foundation', href: 'https://eli7foundation.org', icon: 'fa-arrow-up-right-from-square' },
+      { title: 'Support its work', href: 'https://eli7foundation.org/donate', icon: 'fa-heart' },
+    ],
+  },
+  {
+    id: 'bdi',
+    name: 'Bauchi State Development Initiative',
+    field: 'Development & investment',
+    icon: 'fa-city',
+    tone: 'gold',
+    statement: 'Build locally. Think beyond borders.',
+    description: 'BDI connects people and organisations around the development of Bauchi State. Explore its focus on investments, strategic partnerships, infrastructure, learning about events in Bauchi and job opportunities for economic growth and sustainable development.',
+    links: [
+      { title: 'Follow BDI on WhatsApp', href: channels.bdi, icon: 'fa-whatsapp' },
+      { title: 'Visit BDI', href: 'https://mx2bdi.com', icon: 'fa-arrow-up-right-from-square' },
+    ],
+  },
+  {
+    id: 'theepatriques',
+    name: 'TheePatriques',
+    field: 'Creativity & collaboration',
+    icon: 'fa-palette',
+    tone: 'violet',
+    statement: 'Create together. Grow together.',
+    description: 'A community for creatives to connect, exchange ideas, build relationships and discover opportunities to collaborate. Whether you work in design, photography, media, technology or another creative field, there is room to contribute.',
+    links: [
+      { title: 'Join the creative community', href: channels.creatives, icon: 'fa-whatsapp' },
+    ],
+  },
+  {
+    id: 'used-useful',
+    name: 'Used & Useful',
+    field: 'Circular commerce',
+    icon: 'fa-recycle',
+    tone: 'blue',
+    statement: 'Give useful things a second life.',
+    description: 'A community marketplace connecting people who have pre-owned items to sell with people looking to buy them. Discover opportunities to make commerce more accessible and reduce unnecessary waste.',
+    links: [
+      { title: 'Follow Used & Useful', href: channels.used, icon: 'fa-whatsapp' },
+    ],
+  },
+]
+
+function Icon({ name }: { name: string }) {
+  return <i className={`${name === 'fa-whatsapp' || name === 'fa-youtube' || name === 'fa-instagram' || name === 'fa-tiktok' || name === 'fa-linkedin' ? 'fab' : 'fas'} ${name}`} aria-hidden="true" />
+}
+
+function Action({ href, children, icon, className = '' }: { href: string; children: React.ReactNode; icon: string; className?: string }) {
+  const external = /^https:\/\//.test(href)
+  const content = <><Icon name={icon} /><span>{children}</span><Icon name="fa-arrow-up-right-from-square" /></>
+  return external
+    ? <a href={href} target="_blank" rel="noopener noreferrer" className={`${styles.action} ${className}`}>{content}</a>
+    : <Link href={href} className={`${styles.action} ${className}`}>{content}</Link>
+}
+
+const mapNodes = [
+  { id: 'findonecampus', name: 'FindOneCampus', icon: 'fa-graduation-cap', tone: 'red', position: 'north' },
+  { id: 'bdi', name: 'BDI', icon: 'fa-city', tone: 'gold', position: 'east' },
+  { id: 'theepatriques', name: 'TheePatriques', icon: 'fa-palette', tone: 'violet', position: 'southeast' },
+  { id: 'used-useful', name: 'Used & Useful', icon: 'fa-recycle', tone: 'blue', position: 'southwest' },
+  { id: 'eli7', name: 'ELI7 Foundation', icon: 'fa-heart', tone: 'forest', position: 'west' },
+]
 
 export default function CommunityPage() {
   return (
-    <div className="relative overflow-hidden">
-      {/* HERO SECTION */}
-      <section className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 pt-16 sm:pt-28 pb-10 sm:pb-16 text-center z-10">
-        <div className="section-label justify-center mb-6 inline-flex">The FindOneCampus Community</div>
-        <h1 className="serif mb-8" style={{ fontSize: 'clamp(40px, 7vw, 88px)', lineHeight: 0.95, letterSpacing: '-0.02em' }}>
-          A place where <span className="serif-italic gradient-text">purpose</span> meets people.
-        </h1>
-        <p className="text-sm sm:text-lg md:text-xl text-muted max-w-3xl mx-auto leading-relaxed">
-          We are bringing together a group of individuals who deeply understand our purpose. A community designed to link clients directly to trusted providers and skilled professionals—straight to their WhatsApp. We connect business partners, giving them a direct line to whoever they are working with.
-        </p>
-        
-
-      </section>
-
-      <section className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12">
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-8">
-          <div className="grid md:grid-cols-[1fr_auto] items-center gap-5">
-            <div>
-              <h2 className="serif text-3xl sm:text-4xl mb-3">Opportunities, straight to your phone.</h2>
-              <p className="text-muted text-sm sm:text-base max-w-2xl leading-relaxed">Our official WhatsApp Channel shares timely jobs, internships, scholarships, fellowships and other opportunities. Follow it for updates, then use the Campus Toolkit and Resource Center to prepare your applications and develop your skills.</p>
+    <div className={styles.page}>
+      <div className={styles.wrap}>
+        <section className={styles.hero} aria-labelledby="community-heading">
+          <div className={styles.heroCopy}>
+            <p className={styles.eyebrow}>The Campus Community</p>
+            <h1 id="community-heading" className={`serif ${styles.title}`}>More than a<br className={styles.desktopBreak} /> platform.<br /><em>One connected world.</em></h1>
+            <p className={styles.lead}>We are building an ecosystem where knowledge, creativity, enterprise, inclusion and development connect. Find your place in it.</p>
+            <div className={styles.heroActions}>
+              <a href="#our-network" className={styles.primaryButton}>Explore our network <Icon name="fa-arrow-down" /></a>
+              <a href={channels.campus} target="_blank" rel="noopener noreferrer" className={styles.textLink}><Icon name="fa-whatsapp" /> Follow FindOneCampus</a>
             </div>
-            <a href="https://whatsapp.com/channel/0029Vb75uej0wajzyNM1hN2k" target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 rounded-full bg-[#128c4a] text-white px-5 py-3 text-sm font-medium"><i className="fab fa-whatsapp" aria-hidden="true"/> Follow the channel</a>
           </div>
-          <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-            {[{ title: 'Find professionals', href: '/providers', icon: 'fa-users' }, { title: 'Campus Toolkit', href: '/toolkit', icon: 'fa-toolbox' }, { title: 'Career resources', href: '/resources', icon: 'fa-folder-open' }, { title: 'News & updates', href: '/news', icon: 'fa-newspaper' }].map(item => (
-              <Link key={item.href} href={item.href} className="flex items-center gap-2 rounded-xl border border-[var(--border)] p-3 text-xs sm:text-sm font-medium text-ink hover:text-primary"><i className={`fas ${item.icon} text-primary`} aria-hidden="true"/>{item.title}</Link>
+          <div className={styles.map} aria-label="Explore connected communities">
+            <div className={styles.orbitOuter} aria-hidden="true" />
+            <div className={styles.orbitInner} aria-hidden="true" />
+            <div className={styles.orbitSpin} aria-hidden="true"><span /></div>
+            <div className={styles.hub} aria-hidden="true">
+              <Icon name="fa-globe" />
+              <span>One big<br />campus.</span>
+            </div>
+            {mapNodes.map(node => (
+              <a key={node.id} href={`#${node.id}`} aria-label={`Explore ${node.name}`} className={`${styles.node} ${styles[node.position]} ${styles[node.tone]}`}>
+                <span className={styles.nodeSymbol}><Icon name={node.icon} /></span>
+                <span className={styles.nodeLabel}>{node.name}</span>
+              </a>
             ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* YOUTUBE VIDEO SECTION */}
-      <section className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16 z-10">
-        <div className="premium-card p-2 md:p-4">
-          <div className="aspect-video w-full rounded-2xl overflow-hidden bg-ink">
-            <iframe 
-              className="w-full h-full"
-              src="https://www.youtube.com/embed/En46t6DIdmo"
-              loading="lazy" 
-              title="FindOneCampus Community Video" 
-              frameBorder="0" 
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-              allowFullScreen>
-            </iframe>
+        <nav className={styles.jump} aria-label="Community page sections">
+          <a href="#our-network">Our network <Icon name="fa-arrow-down" /></a>
+          <a href="#community-video">Watch video <Icon name="fa-play" /></a>
+          <a href="#campus-pathways">Campus pathways <Icon name="fa-arrow-down" /></a>
+          <a href="#get-involved">Get involved <Icon name="fa-arrow-down" /></a>
+        </nav>
+
+        <section id="our-network" className={styles.network} aria-labelledby="network-heading">
+          <div className={styles.sectionIntro}>
+            <h2 id="network-heading" className={`serif ${styles.sectionTitle}`}>What we are <em>building.</em></h2>
+            <p>Different communities. Different missions. A shared belief that people can build more when they can find one another.</p>
           </div>
-        </div>
-
-        {/* YouTube Call to Action */}
-        <div className="mt-8 text-center">
-          <p className="text-muted mb-4">Enjoyed this glimpse into our community?</p>
-          <a 
-            href="https://www.youtube.com/@findonecampus" 
-            target="_blank" 
-            rel="noopener noreferrer" 
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-red-600 text-white font-medium hover:bg-red-700 transition-colors shadow-md"
-          >
-            <i className="fa-brands fa-youtube text-lg"></i>
-            <span>Follow us on YouTube for updates</span>
-          </a>
-        </div>
-      </section>
-
-      {/* THINGS WE'VE BUILT */}
-      <section className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16 z-10">
-        <div className="text-center mb-7 sm:mb-12">
-          <div className="section-label justify-center mb-6 inline-flex">Our Portfolio</div>
-          <h2 className="serif" style={{ fontSize: 'clamp(36px, 5vw, 64px)', lineHeight: 1 }}>
-            Things we've <span className="serif-italic gradient-text">built.</span>
-          </h2>
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-8">
-          {/* Used & Useful */}
-          <div className="premium-card p-5 sm:p-8 md:p-10">
-            <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-6">
-              <i className="fa-solid fa-recycle text-xl"></i>
-            </div>
-            <h3 className="serif text-3xl mb-3">Used & Useful</h3>
-            <p className="text-muted leading-relaxed mb-6">
-              A marketplace connecting people who want to sell already-used products to people who are interested in buying them. It drives sustainability while making commerce accessible. Through Used & Useful, we have facilitated hundreds of successful sales and counting.
-            </p>
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              <span className="text-sm font-medium text-primary inline-flex items-center gap-2">
-                <i className="fa-solid fa-chart-line"></i> Hundreds of sales facilitated
-              </span>
-              <a href="https://whatsapp.com/channel/0029VbAvYdq89inqcjfuGP23" target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-[#25D366] inline-flex items-center gap-2 hover:underline">
-                <i className="fa-brands fa-whatsapp"></i> Join Channel
-              </a>
-            </div>
-          </div>
-
-          {/* BDI */}
-          <div className="premium-card p-5 sm:p-8 md:p-10">
-            <div className="w-14 h-14 rounded-2xl bg-accent/15 flex items-center justify-center text-accent mb-6">
-              <i className="fa-solid fa-hand-holding-dollar text-xl"></i>
-            </div>
-            <h3 className="serif text-3xl mb-3">BDI Initiative</h3>
-            <p className="text-muted leading-relaxed mb-6">
-              The Bauchi State Development Initiative (BDI) is a development-based project to position Bauchi State as Africa’s leading spot for investors. Spanning across all sectors, BDI aims to bring permanent, infrastructural, and economic change to the state.
-            </p>
-            <a href="https://mx2bdi.com" target="_blank" rel="noopener noreferrer" className="text-sm font-medium text-primary inline-flex items-center gap-2 hover:underline">
-              Visit mx2bdi.com <i className="fa-solid fa-arrow-up-right-from-square text-xs"></i>
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* ELI7 FOUNDATION SECTION */}
-      <section className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16 z-10">
-        <div className="premium-card p-5 sm:p-10 md:p-14 bg-paper">
-          <div className="text-center mb-10">
-            <div className="section-label justify-center mb-6 inline-flex">Our Foundation</div>
-            <h2 className="serif mb-4" style={{ fontSize: 'clamp(32px, 4vw, 48px)', lineHeight: 1 }}>
-              ELI7 <span className="serif-italic gradient-text">Foundation.</span>
-            </h2>
-            <p className="text-muted max-w-2xl mx-auto text-lg leading-relaxed">
-              Supporting communities, uplifting the vulnerable, and driving meaningful social impact.
-            </p>
-            <div className="mt-6">
-              <a href="https://eli7foundation.org/donate" target="_blank" rel="noopener noreferrer" className="btn-primary inline-flex items-center gap-2">
-                <i className="fa-solid fa-heart"></i> Support the Foundation
-              </a>
-            </div>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-10">
-            {[
-              "https://res.cloudinary.com/drnrbfltr/image/upload/v1795833725/c5f0e467-25e1-4f8f-b87a-5aee45850481.png",
-              "https://res.cloudinary.com/drnrbfltr/image/upload/v1795688616/b98bd721-6a14-4c8f-96a7-f46d3e2cfdc6.png",
-              "https://res.cloudinary.com/drnrbfltr/image/upload/v1785748645/763fe4e1-c177-4876-9c97-61ef78955af3.png",
-              "https://res.cloudinary.com/drnrbfltr/image/upload/v1785749310/48446060-cd21-4fb3-b8d2-87ed3c00f07a.png"
-            ].map((imgUrl, i) => (
-              <div key={i} className="rounded-2xl overflow-hidden shadow-md aspect-square relative bg-slate-100">
-                <Image 
-                  src={imgUrl}
-                  alt={`ELI7 Foundation impact ${i + 1}`}
-                  fill
-                  sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-                  className="object-cover"
-                />
+          {initiatives.map(initiative => (
+            <article id={initiative.id} key={initiative.id} className={`${styles.initiative} ${styles[initiative.tone]}`}>
+              <div className={styles.identity}>
+                <span className={styles.identityIcon}><Icon name={initiative.icon} /></span>
+                <div>
+                  <span className={styles.field}>{initiative.field}</span>
+                  <h3 className="serif">{initiative.name}</h3>
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
+              <div className={styles.initiativeContent}>
+                <h4 className={`serif ${styles.statement}`}>{initiative.statement}</h4>
+                <p>{initiative.description}</p>
+                <div className={styles.links}>
+                  {initiative.links.map(link => <Action key={link.href} href={link.href} icon={link.icon}>{link.title}</Action>)}
+                </div>
+                {initiative.id === 'findonecampus' && (
+    <figure id="community-video" className="mt-6 scroll-mt-24">
+      <figcaption className="font-semibold mb-3">
+        Watch our community video
+      </figcaption>
 
-      {/* THE FUTURE WE ENVISION */}
-      <section className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16 z-10 text-center">
-        <div className="section-label justify-center mb-6 inline-flex">The Vision</div>
-        <h2 className="serif mb-10" style={{ fontSize: 'clamp(36px, 5vw, 64px)', lineHeight: 1, letterSpacing: '-0.02em' }}>
-          The future we <span className="serif-italic gradient-text">envision.</span>
-        </h2>
-        <div className="space-y-6 text-lg text-ink/75 leading-relaxed">
-          <p>
-            We envision a future where people who are intellectually bright, and those who are willing to bring about change, can easily achieve their dreams. We are building a community that brings out amazing people capable of bringing permanent change to Nigeria.
-          </p>
-          <p>
-            For too long, Nigeria has been seen as a place to run away from. We are changing that narrative. Even in Bauchi State, where we operate full-time, we realize that we can bring changes, and we have been able to impact the community for the longest.
-          </p>
-          <p className="serif-italic text-2xl text-ink pt-4">
-            We are building the future, right here at home.
-          </p>
-        </div>
-      </section>
+      <div className="relative w-full aspect-video min-h-[200px] bg-black overflow-hidden">
+        <iframe
+          className="absolute inset-0 w-full h-full"
+          src="https://www.youtube-nocookie.com/embed/En46t6DIdmo"
+          title="FindOneCampus community video"
+          loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          style={{ border: 0 }}
+        />
+      </div>
+    </figure>
+  )}
 
-      {/* THE TEAM */}
-      <section className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16 z-10">
-        <div className="text-center mb-7 sm:mb-12">
-          <div className="section-label justify-center mb-6 inline-flex">The Leaders</div>
-          <h2 className="serif" style={{ fontSize: 'clamp(36px, 5vw, 64px)', lineHeight: 1 }}>
-            Meet the <span className="serif-italic gradient-text">team.</span>
-          </h2>
-          <p className="text-muted mt-4 max-w-xl mx-auto">The minds leading the FindOneCampus community and building the campus without walls.</p>
-        </div>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-2 max-w-3xl mx-auto gap-8">
-          {[
-            { 
-              name: 'Apex', 
-              role: 'Co Founder & President', 
-              linkedin: 'https://www.linkedin.com/in/kingmunachi/', 
-              img: 'https://res.cloudinary.com/drnrbfltr/image/upload/v1786076508/b27ea232-3f0b-4a6e-a6da-7f80928c47c5.png' 
-            },
-            { 
-              name: 'BestBreedX', 
-              role: 'Product manager', 
-              linkedin: 'https://www.linkedin.com/in/chinemerem-king-67a982248/', 
-              img: 'https://res.cloudinary.com/drnrbfltr/image/upload/v1785143771/64c94b8b-93f5-4ea1-b7f6-a76fcca3b1d9.png' 
-            }
-          ].map((member, i) => (
-            <div key={i} className="premium-card p-6 sm:p-8 text-center">
-              <div className="w-full h-72 mx-auto mb-6 bg-slate-100 rounded-2xl overflow-hidden relative shadow-sm border border-black/5">
-                <Image 
-                  src={member.img}
-                  alt={member.name}
-                  fill
-                  sizes="(min-width: 640px) 350px, 100vw"
-                  className="object-cover object-top"
-                />
+  {initiative.id === 'eli7' && (
+                  <div className={styles.photoStrip} aria-label="ELI7 Foundation community work">
+                    <img src="https://res.cloudinary.com/drnrbfltr/image/upload/c_fill,w_640,h_400,q_auto:eco,f_auto/v1795833725/c5f0e467-25e1-4f8f-b87a-5aee45850481.png" alt="ELI7 Foundation community programme" width={640} height={400} loading="lazy" decoding="async" />
+                    <img src="https://res.cloudinary.com/drnrbfltr/image/upload/c_fill,w_640,h_400,q_auto:eco,f_auto/v1795688616/b98bd721-6a14-4c8f-96a7-f46d3e2cfdc6.png" alt="ELI7 Foundation community engagement" width={640} height={400} loading="lazy" decoding="async" />
+                  </div>
+                )}
               </div>
-              <h3 className="font-semibold text-xl">{member.name}</h3>
-              <p className="text-sm text-muted mb-4">{member.role}</p>
-              <a href={member.linkedin} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center w-10 h-10 rounded-full border border-black/10 hover:bg-primary hover:text-white hover:border-primary transition">
-                <i className="fa-brands fa-linkedin text-lg"></i>
-              </a>
-            </div>
+            </article>
           ))}
-        </div>
-      </section>
+        </section>
 
-      {/* WHO WE'RE LOOKING FOR */}
-      <section className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16 z-10">
-        <div className="premium-card p-5 sm:p-10 md:p-14 bg-paper text-center">
-          <div className="section-label justify-center mb-6 inline-flex">Join the mission</div>
-          <h2 className="serif mb-6" style={{ fontSize: 'clamp(32px, 4vw, 48px)', lineHeight: 1 }}>
-            Who we're <span className="serif-italic gradient-text">looking for.</span>
-          </h2>
-          <p className="text-lg text-muted leading-relaxed mb-8 max-w-2xl mx-auto">
-            We are looking for people interested in making something out of their lives. People who are ready to work hard for the future and bring permanent change to their society—a change that influences others to become changers too.
-          </p>
-          <p className="text-lg text-muted leading-relaxed mb-10 max-w-2xl mx-auto">
-            If you are someone who wants to influence your world for good, and you are ready to learn, we want you on the team.
-          </p>
-          <a 
-            href="https://wa.me/2348149193063?text=Hello%20FindOneCampus,%20I%20am%20interested%20in%20joining%20the%20team." 
-            target="_blank" 
-            rel="noopener noreferrer" 
-            className="btn-primary inline-flex items-center gap-2"
-          >
-            <i className="fa-brands fa-whatsapp text-xl"></i>
-            <span>Message Us: 0814 919 3063</span>
-          </a>
-        </div>
-      </section>
-
-      {/* SOCIAL MEDIA GROWTH & SUPPORT */}
-      <section className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-10 py-12 z-10 text-center">
-        <div>
-          <i className="fa-solid fa-rocket text-3xl text-primary mb-4"></i>
-          <h3 className="serif text-2xl mb-3">Want to grow your social media?</h3>
-          <p className="text-muted mb-6 max-w-xl mx-auto">
-            If you want to boost or learn how to grow your social media presence, you can reach out to us or our support team directly via the contact page.
-          </p>
-          <Link href="/contact" className="btn-secondary !py-3 !px-6 text-sm inline-flex items-center gap-2">
-            Contact Support <i className="fa-solid fa-arrow-right text-xs"></i>
-          </Link>
-        </div>
-      </section>
-
-      {/* SHARE & SUPPORT */}
-      <section className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-16 z-10 text-center border-t border-black/5 mt-10">
-        <div>
-          <h2 className="serif text-4xl mb-4">Support the <span className="gradient-text">Campus.</span></h2>
-          <p className="text-muted mb-8 max-w-xl mx-auto">
-            We encourage you to support us by pushing the things we are doing. Share FindOneCampus with someone who needs it today.
-          </p>
-          <div className="flex items-center justify-center gap-4">
-            {/* Modern X Logo (Using Inline SVG) */}
-            <a href="https://twitter.com/intent/tweet?text=Check%20out%20FindOneCampus%20-%20The%20World%20Is%20One%20Big%20Campus!%20https://findonecampus.com" target="_blank" rel="noopener noreferrer" className="w-12 h-12 rounded-full border border-black/10 flex items-center justify-center hover:bg-ink hover:text-white transition" title="Share on X">
-              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-              </svg>
-            </a>
-            {/* Instagram */}
-            <a href="https://instagram.com/findonecampus" target="_blank" rel="noopener noreferrer" className="w-12 h-12 rounded-full border border-black/10 flex items-center justify-center hover:bg-ink hover:text-white transition" title="Instagram">
-              <i className="fa-brands fa-instagram text-lg"></i>
-            </a>
-            {/* TikTok */}
-            <a href="https://tiktok.com/@findonecampus" target="_blank" rel="noopener noreferrer" className="w-12 h-12 rounded-full border border-black/10 flex items-center justify-center hover:bg-ink hover:text-white transition" title="TikTok">
-              <i className="fa-brands fa-tiktok text-lg"></i>
-            </a>
-            {/* LinkedIn */}
-            <a href="https://www.linkedin.com/sharing/share-offsite/?url=https://findonecampus.com" target="_blank" rel="noopener noreferrer" className="w-12 h-12 rounded-full border border-black/10 flex items-center justify-center hover:bg-ink hover:text-white transition" title="Share on LinkedIn">
-              <i className="fa-brands fa-linkedin text-lg"></i>
-            </a>
-            {/* WhatsApp */}
-            <a href="https://wa.me/?text=Check%20out%20FindOneCampus%20-%20The%20World%20Is%20One%20Big%20Campus!%20https://findonecampus.com" target="_blank" rel="noopener noreferrer" className="w-12 h-12 rounded-full border border-black/10 flex items-center justify-center hover:bg-[#25D366] hover:text-white transition" title="Share on WhatsApp">
-              <i className="fa-brands fa-whatsapp text-lg"></i>
-            </a>
+        <section id="campus-pathways" className={styles.pathways} aria-labelledby="pathways-heading">
+          <div className={styles.sectionIntro}>
+            <h2 id="pathways-heading" className={`serif ${styles.sectionTitle}`}>Find your <em>next step.</em></h2>
+            <p>Everything you need to connect with the people, knowledge and opportunities on FindOneCampus.</p>
           </div>
-        </div>
-      </section>
+          <ul className={styles.pathList}>
+            {pathways.map(item => (
+              <li key={item.href}>
+                <Link href={item.href} className={styles.pathLink}>
+                  <span className={styles.pathIcon}><Icon name={item.icon} /></span>
+                  <span className={styles.pathName}>{item.title}<small>{item.detail}</small></span>
+                  <Icon name="fa-arrow-right" />
+                </Link>
+                {item.secondary && <Link href={item.secondary.href} className={styles.secondaryLink}>{item.secondary.title} <Icon name="fa-arrow-right" /></Link>}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section id="get-involved" className={styles.invitation} aria-labelledby="involvement-heading">
+          <div>
+            <h2 id="involvement-heading" className={`serif ${styles.inviteTitle}`}>The future is something we <em>build together.</em></h2>
+            <p>Have an idea, a skill, an initiative or a partnership in mind? Start a conversation with us.</p>
+          </div>
+          <div className={styles.inviteLinks}>
+            <a href="https://wa.me/2348149193063?text=Hello%20FindOneCampus%2C%20I%20would%20like%20to%20get%20involved%20in%20the%20community." target="_blank" rel="noopener noreferrer" className={styles.lightButton}><Icon name="fa-whatsapp" /> Let&apos;s connect <Icon name="fa-arrow-up-right-from-square" /></a>
+            <Link href="/contact" className={styles.lightLink}>Contact FindOneCampus <Icon name="fa-arrow-right" /></Link>
+            <a href="#community-video" className={styles.lightLink}><Icon name="fa-youtube" /> Watch our community video <Icon name="fa-arrow-up" /></a>
+          </div>
+        </section>
+        <footer className={styles.communitySocial}>
+          <div><h2 className="serif">Stay connected.</h2><p>Follow and share the campus.</p></div>
+          <div className={`${styles.socialLinks} !gap-1 sm:!gap-3`}>
+            <a href="https://www.youtube.com/@findonecampus" target="_blank" rel="noopener noreferrer" aria-label="YouTube" title="YouTube" className="!text-2xl !w-11 justify-center"><Icon name="fa-youtube" /></a>
+            <a href="https://instagram.com/findonecampus" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram" className="!text-2xl !w-11 justify-center"><Icon name="fa-instagram" /></a>
+            <a href="https://tiktok.com/@findonecampus" target="_blank" rel="noopener noreferrer" aria-label="TikTok" title="TikTok" className="!text-2xl !w-11 justify-center"><Icon name="fa-tiktok" /></a>
+            <a href="https://www.linkedin.com/company/findonecampus" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn" className="!text-2xl !w-11 justify-center"><Icon name="fa-linkedin" /></a>
+            <a href="https://x.com/findonecampus" target="_blank" rel="noopener noreferrer" aria-label="X" title="X" className="!text-2xl !w-11 justify-center"><span aria-hidden="true">𝕏</span></a>
+            <a href="https://wa.me/?text=Explore%20the%20FindOneCampus%20community%20https%3A%2F%2Ffindoncampus.com%2Fcommunity" target="_blank" rel="noopener noreferrer" aria-label="Share community" title="Share community" className="!text-2xl !w-11 justify-center"><Icon name="fa-whatsapp" /></a>
+          </div>
+        </footer>
+      </div>
     </div>
   )
 }
